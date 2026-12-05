@@ -1,5 +1,5 @@
 import { makeIsland, islandUnit } from './world.js';
-import { THREE, makeStage, makeIsoCamera, frameProjected, addLights, loadSchem, buildModule, buildGhost, fitModuleToBox } from './voxel.js';
+import { THREE, makeStage, makeIsoCamera, frameProjected, addLights, loadSchem, buildModule, buildGhost, fitModuleToBox, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { motion, slateTexture, slotColors, signalLight, beacons } from './night.js';
 
@@ -30,7 +30,7 @@ export function goalView(host, data, goal) {
   const bounds = new THREE.Box3(new THREE.Vector3(-2,-8,-2), new THREE.Vector3(w+2,23,d+2));
   const resize = () => { stage.setSize(host.clientWidth, host.clientHeight); frameProjected(camera, controls, bounds, host.clientWidth / host.clientHeight, host.clientWidth > 600 ? [1,0.27,1] : [1,0.8,1], 0.88); };
   resize(); new ResizeObserver(resize).observe(host);
-  const loop = (now=0) => { controls.update(); signalLight(stage.scene,now); stage.render(); requestAnimationFrame(loop); }; loop();
+  const loop = (now=0) => { controls.update(); signalLight(stage.scene,now); flowWires(now); stage.render(); requestAnimationFrame(loop); }; loop();
   (async () => {
     for (const [i, part] of parts.entries()) {
       if (!data.index.slots?.[part.id]?.model) continue;

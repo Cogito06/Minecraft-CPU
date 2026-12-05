@@ -1,6 +1,6 @@
 import { makeIsland, islandUnit } from './world.js';
 import { motion, slateTexture, signalLight, beacons } from './night.js';
-import { THREE, loadSchem, buildModule, makeIsoCamera, frame, frameProjected, addLights, project, makeStage } from './voxel.js';
+import { THREE, loadSchem, buildModule, makeIsoCamera, frame, frameProjected, addLights, project, makeStage, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
 
@@ -170,6 +170,7 @@ function viewer(el, { lit, marks, bg } = {}) {
       }
       svg.innerHTML = s;
     }
+    flowWires(performance.now());
     stage.render();
     requestAnimationFrame(loop);
   };

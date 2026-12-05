@@ -198,6 +198,28 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
     && hasBlock(b.x,b.y+step,b.z) && hasBlock(b.x,b.y-step,b.z)
     && hasBlock(b.x,b.y,b.z+step) && hasBlock(b.x,b.y,b.z-step)));
   const dense = displayPower && schem.blocks.length / Math.max(1, new Set(schem.blocks.map(b => b.x * 4096 + b.z)).size) > 6;
+  // Powered display: signal travels along the real wire runs. Walk each run of
+  // connected dust and light it in dashes, so live paths follow the wiring
+  // instead of square patches, and no part turns into a solid sheet of colour.
+  let liveRun = null, dist = null;
+  const L = 7 * step;
+  if (displayPower && !dense) {
+    const dustAt = new Map();
+    for (const b of visible) if (kindOf(b) === 'wireOff') dustAt.set(keyAt(b.x, b.y, b.z), b);
+    dist = new Map();
+    for (const [k0, b0] of dustAt) {
+      if (dist.has(k0)) continue;
+      dist.set(k0, 0); const queue = [b0];
+      for (let qi = 0; qi < queue.length; qi++) {
+        const b = queue[qi], d = dist.get(keyAt(b.x, b.y, b.z));
+        for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) for (const dy of [0, step, -step]) {
+          const k = keyAt(b.x + dx, b.y + dy, b.z + dz), nb = dustAt.get(k);
+          if (nb && !dist.has(k)) { dist.set(k, d + step); queue.push(nb); }
+        }
+      }
+    }
+    liveRun = b => dist.get(keyAt(b.x, b.y, b.z));
+  }
   const groups = {};
   for (const b of visible) {
     let k = kindOf(b);
@@ -210,18 +232,16 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
         // memory arrays: one small light per bit, set bits sparse and scattered
         const P = 6 * step, C = 2 * step, cx = Math.floor(b.x / P), cz = Math.floor(b.z / P);
         if (b.x % P < C && b.z % P < C && (cx * 7 + cz * 13) % 4 === 0) k = 'wire';
-      } else {
-        // logic: a few short live runs, not stripes across the whole part
-        const S = 8 * step, px = Math.floor(b.x / S), pz = Math.floor(b.z / S);
-        if ((px * 5 + pz * 11) % 6 === 0) k = 'wire';
-      }
+      } else k = 'wireF' + (Math.floor(liveRun(b) / L) % 4);
     }
     (groups[k] ||= []).push(b);
   }
   const g = new THREE.Group();
   const m4 = new THREE.Matrix4();
   const aoColor = new THREE.Color();
-  for (const [k, list] of Object.entries(groups)) {
+  for (let [k, list] of Object.entries(groups)) {
+    const flowPhase = k.startsWith('wireF') ? +k[5] : -1;
+    if (flowPhase >= 0) k = 'wireOff';
     // Keep circuit cells thin at every LOD: dense RAM must not become red cubes.
     let material = step > 1 ? lodMat(k) : mat(k);
     if (opaque && !['glass', 'wire', 'wireOff', 'rep', 'torchOn', 'torchOff'].includes(k)) {
@@ -248,6 +268,7 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
       mesh.setColorAt(i, aoColor);
     });
     mesh.userData.kind = k;
+    if (flowPhase >= 0) FLOWS.push({ mesh, phase: flowPhase, off: material, on: step > 1 ? lodMat('wire') : mat('wire') });
     mesh.userData.opaque = opaque && k !== 'glass';
     mesh.castShadow = k !== 'glass' && k !== 'wire';
     mesh.receiveShadow = true;
@@ -270,6 +291,21 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
   g.userData.maxY = maxY;
   addLampHalos(g, groups.lampOn || [], step);
   return g;
+}
+
+// Signal flowing along the real wire runs: each run is cut into four phases by
+// distance along the wire, and the lit phase steps forward slowly. With
+// reduced motion the first phase stays lit and nothing moves.
+const FLOWS = [];
+const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
+export function flowWires(time) {
+  const cur = still.matches ? 0 : Math.floor(time / 420) % 4;
+  for (let i = FLOWS.length - 1; i >= 0; i--) {
+    const f = FLOWS[i];
+    if (!f.mesh.parent) { if (f.seen) FLOWS.splice(i, 1); continue; }
+    f.seen = true;
+    f.mesh.material = (4 - f.phase) % 4 === cur ? f.on : f.off;
+  }
 }
 
 // One bounded draw call per lit module; no offscreen render targets or bloom.
@@ -442,7 +478,7 @@ export function frameProjected(cam, controls, box, aspect, direction = [1,0.95,1
 export const SKY_MODE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sky') === 'moon') ? 'moon' : 'dusk';
 const SKY = {
   moon: { stops: ['#1c2747', '#2e3e63', '#4b5b82'], warm: 'rgba(240,170,120,.22)', hills: ['#3a4769', '#2b3655'], hemi: [0xb8c8ff, 0x2a3350, 1.6], sun: [0xe4e9ff, 1.8], d2: 0x7fb6d8 },
-  dusk: { stops: ['#3b4a7e', '#7a6f9e', '#d9a08e'], warm: 'rgba(255,190,140,.35)', hills: ['#5b5a86', '#46466f'], hemi: [0xd6d8ff, 0x3e3e5c, 1.25], sun: [0xffe2c8, 2.7], d2: 0x9fb6e0 },
+  dusk: { stops: ['#3b4a7e', '#7a6f9e', '#d9a08e'], warm: 'rgba(255,190,140,.35)', hills: ['#5b5a86', '#46466f'], hemi: [0xd6d8ff, 0x5c5a7c, 1.25], sun: [0xffe2c8, 2.7], d2: 0x9fb6e0 },
 }[SKY_MODE];
 
 export function addLights(scene, night = false, shadowBox = null) {

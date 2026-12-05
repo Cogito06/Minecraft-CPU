@@ -1,6 +1,6 @@
 import { motion, slotColors, slateTexture, signalLight, beacons } from './night.js';
-import { makeIsland, islandUnit, islandDepth } from './world.js';
-import { THREE, loadSchem, buildModule, buildGhost, fitModuleToBox, capSlotHeights, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow } from './voxel.js';
+import { makeIsland, islandUnit, islandDepth, flicker } from './world.js';
+import { THREE, loadSchem, buildModule, buildGhost, fitModuleToBox, capSlotHeights, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
 import { silhouetteFrame, placeLabel } from './layout.js';
@@ -315,6 +315,10 @@ for (const s of M.slots) {
   b.className = 'pill';
   b.innerHTML = `<span class="dot"></span><span><b>${D.esc(s.name)}</b><small></small></span>`;
   b.addEventListener('click', () => openDrawer(s.id));
+  b.addEventListener('pointerenter', () => { hoverId = s.id; });
+  b.addEventListener('pointerleave', () => { if (hoverId === s.id) hoverId = null; });
+  b.addEventListener('focus', () => { hoverId = s.id; });
+  b.addEventListener('blur', () => { if (hoverId === s.id) hoverId = null; });
   $('labels').appendChild(b);
   labels[s.id] = b;
 }
@@ -342,7 +346,7 @@ function applyState(animate = true) {
     o.pad.material = [wall, wall, top, wall, wall, wall];
     if (animate && !motion.matches && isSolid && !wasSolid && o.status !== null) o.grow = 0.02;
     o.status = stt;
-    o.edge.material.color.setHex(EDGE[stt] ?? EDGE.open);
+    o.edgeBase = EDGE[stt] ?? EDGE.open;
     const pill = labels[s.id];
     pill.className = 'pill ' + stt + (selected === s.id ? ' sel' : '');
     pill.querySelector('small').textContent = D.statusText(ss);
@@ -539,7 +543,8 @@ $('play').addEventListener('click', () => {
 });
 
 /* ---------- drawer ---------- */
-let selected = null;
+let selected = null, hoverId = null;
+const HOT = new THREE.Color(0xffd38a);
 const KIND = { claimed: '认领了', precheck: '预检通过', pass: '完整测试通过', fail: '提交了一版，没过', integrated: '装进整机' };
 function openDrawer(id) {
   const s = slotById[id]; const ss = state.slots[id]; const rep = data.reports[id];
@@ -594,6 +599,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
   canvas.addEventListener('pointermove', (ev) => {
     if (ev.buttons) { tip.hidden = true; return; }
     const id = pick(ev);
+    hoverId = id || null;
     canvas.style.cursor = id ? 'pointer' : 'grab';
     if (!id || isNarrow()) { tip.hidden = true; tipFor = null; return; }
     if (id !== tipFor) { tip.innerHTML = tipHTML(id); tipFor = id; }
@@ -602,7 +608,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
     if (x + 300 > r.width) x -= 320;
     tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.hidden = false;
   });
-  canvas.addEventListener('pointerleave', () => { tip.hidden = true; tipFor = null; });
+  canvas.addEventListener('pointerleave', () => { tip.hidden = true; tipFor = null; hoverId = null; });
 }
 
 /* ---------- machine data (second layer) ---------- */
@@ -705,31 +711,43 @@ const overlayObserver = new ResizeObserver(resize);
 document.querySelectorAll('.head, .goals-wrap, .timeline').forEach(el => overlayObserver.observe(el));
 
 const tmp = new THREE.Vector3();
+let lastLeaders = null;
 function tick(now = 0) {
   controls.update();
   movePulses(motion.matches ? 0 : now);
   signalLight(scene, now);
+  flowWires(now);
+  flicker(now);
   // Leave room for card shadows in both fit and real layouts.
   const placed = overlayRects(18);
+  let stems = '';
   for (const s of [...M.slots].sort((a,b) => (b.id === selected) - (a.id === selected))) {
     const o = slotObjs[s.id];
     if (motion.matches && o.grow < 1) { o.grow = 1; o.root.scale.y = 1; }
     if (o.grow < 1) { o.grow = Math.min(1, o.grow + 0.05); o.root.scale.y = 0.15 + 0.85 * (1 - Math.pow(1 - o.grow, 3)); }
     const pill = labels[s.id];
+    // the part under the pointer (or open in the drawer) lights its own plate rim
+    const hot = s.id === hoverId || s.id === selected;
+    if (o.edgeBase !== undefined) o.edge.material.color.setHex(o.edgeBase).lerp(HOT, hot ? 1 : 0);
+    o.slotTop.emissiveIntensity = hot ? 0.6 : 0.13;
+    pill.classList.toggle('hot', hot);
     tmp.set(s.at[0] + s.size[0] / 2, o.top + 6, s.at[1] + s.size[2] / 2);
     const p = project(tmp, cam, box);
+    tmp.set(s.at[0] + s.size[0] / 2, PADH + Math.min(o.top, 8) * 0.5, s.at[1] + s.size[2] / 2);
+    const foot = project(tmp, cam, box);
     const w = pill.offsetWidth, h = pill.offsetHeight;
     const pos = p.behind ? null : placeLabel(p, w, h, box.clientWidth, box.clientHeight, placed, isNarrow() ? 80 : 120);
     pill.style.visibility = pos ? 'visible' : 'hidden';
     if (pos) {
       placed.push(pos.rect);
       pill.style.left = pos.x + 'px'; pill.style.top = pos.y + 'px';
+      if (!foot.behind) stems += `<path class="stem${hot ? " hot" : ""}" d="M${pos.x.toFixed(1)},${pos.y.toFixed(1)} L${foot.x.toFixed(1)},${foot.y.toFixed(1)}"/><rect class="stem" x="${(foot.x - 2).toFixed(1)}" y="${(foot.y - 2).toFixed(1)}" width="4" height="4"/>`;
     }
   }
   // leader lines from pinned cards to their parts
+  let svg = stems;
   if (!isNarrow()) {
     const bb = box.getBoundingClientRect();
-    let svg = '';
     for (const el of pinned) {
       const id = el.dataset.slot; const s = slotById[id]; const o = slotObjs[id]; if (!s || !o) continue;
       tmp.set(s.at[0] + s.size[0] / 2, Math.min(o.top, 10), s.at[1] + s.size[2] / 2);
@@ -739,8 +757,8 @@ function tick(now = 0) {
       const ay = r.top - bb.top;
       svg += `<path d="M${ax},${ay} L${p.x},${p.y}"/><circle cx="${p.x}" cy="${p.y}" r="6"/>`;
     }
-    $('leaders').innerHTML = svg;
   }
+  if (svg !== lastLeaders) { $('leaders').innerHTML = svg; lastLeaders = svg; }
   stage.render();
   if (window.__machineFirstModel && !window.__machineFirstFrame) {
     // The next animation frame confirms this model frame reached the compositor.

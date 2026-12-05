@@ -5,6 +5,8 @@ import { THREE, addLampHalos } from './voxel.js';
 import { tex } from './pixel.js';
 
 const mats = {};
+const FLAMES = [];
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 function terrain(kind, tint) {
   const key = kind + tint;
   if (mats[key]) return mats[key];
@@ -70,6 +72,7 @@ export function makeIsland(scene, rects, { unit, torchEvery = 0, bridgeMax = 0 }
     const s = unit * 0.16, h = unit * 0.62;
     const stick = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1 }), pts.length);
     const flame = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0xffc35a, toneMapped: false }), pts.length);
+    FLAMES.push(flame.material);
     pts.forEach(([x, z], i) => {
       m4.makeScale(s, h, s); m4.setPosition(x, h / 2, z); stick.setMatrixAt(i, m4);
       m4.makeScale(s * 1.1, s * 1.1, s * 1.1); m4.setPosition(x, h + s * 0.4, z); flame.setMatrixAt(i, m4);
@@ -79,4 +82,11 @@ export function makeIsland(scene, rects, { unit, torchEvery = 0, bridgeMax = 0 }
   }
   scene.add(group);
   return group;
+}
+
+// Torches breathe a little; this stops when the reader asks for reduced motion.
+const FLAME = new THREE.Color(0xffc35a);
+export function flicker(time) {
+  const k = still.matches ? 1 : 0.9 + 0.06 * Math.sin(time * 0.0071) + 0.04 * Math.sin(time * 0.0173);
+  for (const m of FLAMES) m.color.copy(FLAME).multiplyScalar(k);
 }

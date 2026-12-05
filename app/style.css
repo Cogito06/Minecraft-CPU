@@ -686,3 +686,43 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 
 /* Polish: keep event stacks clear of the legend row. */
 .tl-top { margin-bottom: 10px; position: relative; z-index: 12; }
+
+/* label stems: each name card is tied to its own part by a thin line */
+svg.leaders path.stem { stroke: rgba(214,232,246,.55); stroke-width: 1; stroke-dasharray: none; }
+svg.leaders rect.stem { fill: #ffd38a; stroke: none; }
+@media (max-width: 760px) { svg.leaders { display: block; } }
+
+/* the part under the pointer: its name card and plate warm up together */
+.pill.hot { border-color: #ffd38a; box-shadow: 0 0 0 1px #ffd38a55, 0 0 14px #ffb45a40; }
+svg.leaders path.stem.hot { stroke: #ffd38a; }
+
+/* ---------- one panel style for every overlay (dusk) ----------
+   Same fill, same 2px border, same inset light, amber for "selected". */
+:root { --kit-bg: #1b2142e0; --kit-bg-solid: #1b2142; --kit-line: #4d5888; --kit-hi: #8f9bd033; --kit-lo: #0b0e1f; --kit-amber: #ffd38a; }
+.goal, .datalink, .layout-switch, .timeline, .story, .drawer, .sheet .panel, .tip, .hero, .how {
+  background: var(--kit-bg); border: 2px solid var(--kit-line); border-radius: 2px;
+  box-shadow: inset 2px 2px var(--kit-hi), inset -2px -2px var(--kit-lo), 3px 4px #0b0e1f66; }
+.goal.done { border-color: #6d935d; }
+.pill, .pill.open { background: #151a36e6; border: 1px solid var(--kit-line); }
+.pill.sel { border-color: var(--kit-amber); }
+.layout-switch a[aria-current] { background: #2e3866; border-color: var(--kit-amber); color: #fff0cf; }
+.layout-switch select { background: #232a52; }
+.tip { outline: none; }
+.tip b { color: var(--kit-amber); }
+.g-screen { background: #0d0f1c; border-color: #0b0e1f; }
+/* the timeline is a light strip now, not a heavy bar across the island */
+.timeline { background: #1b2142b8; backdrop-filter: blur(6px); padding: 7px 16px 5px; box-shadow: inset 2px 2px var(--kit-hi), 3px 4px #0b0e1f44; }
+.tl-track { height: 60px; margin-top: 6px; }
+.console::after { background: #d9853f; box-shadow: 0 0 10px #ff9a4a88; }
+.c-plan div.on { background: #d9853f3a; }
+@media (max-width: 860px) { .timeline { backdrop-filter: none; background: var(--kit-bg); } }
+/* phone: fade the page colour into the sky so the 3D view has no hard seam */
+@media (max-width: 860px) {
+  .canvas-box { position: relative; }
+  .canvas-box::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 56px; z-index: 1; pointer-events: none;
+    background: linear-gradient(#222b4b, #222b4b00); }
+}
+/* milestone console in the same panel style as the rest of the page */
+.console { border-color: var(--kit-line); background: linear-gradient(145deg, #262d58, #161b38 75%);
+  box-shadow: inset 2px 2px var(--kit-hi), inset -3px -3px var(--kit-lo), 0 6px 0 #12162c, 0 10px 24px #0b0e1f66; }
+.c-code, .c-core, .c-map { background: #0e1128a8; }
