@@ -248,3 +248,70 @@ def test_milestone_completion_date(tmp_path, detail, expected):
     milestone = sync.read_json(tmp_path / 'data/milestones/mul.json')
     assert milestone['date'] == expected
     assert milestone['hardware_run'] == event
+
+
+@pytest.mark.parametrize('clean', [False, True])
+def test_supplement_program_times(workspace, clean):
+    repo, out = workspace
+    times = {'mul': '2026-12-05T23:24:15+08:00', 'fact': '2026-12-06T00:34:00+08:00'}
+    supplement = out / 'data/program_times.json'
+    sync.write_json(supplement, times)
+    original_supplement = supplement.read_bytes()
+    events = [{'kind': 'program', 'slot_id': 'machine', 'actor': 'harness',
+               'ts': '2026-12-06T01:00:00Z', 'detail': {'program': program}}
+              for program in times]
+    # Invalid completion fields do not prevent a valid historical supplement.
+    events[0]['detail'].update(finished_at='bad', completed_at=None, ran_at=123, ended_at='')
+    source = repo / 'events.jsonl'
+    source.write_text(''.join(json.dumps(e) + '\n' for e in events), encoding='utf-8')
+    original_source = source.read_bytes()
+    sync.sync(repo, out, clean=clean)
+    published = [json.loads(line) for line in (out / 'data/events.jsonl').read_text(encoding='utf-8').splitlines()]
+    for event, date in zip(published, ['2026-12-05', '2026-12-06']):
+        program = event['detail']['program']
+        assert event['detail']['finished_at'] == times[program]
+        milestone = sync.read_json(out / f'data/milestones/{program}.json')
+        assert milestone['date'] == date
+        assert milestone['hardware_run'] == event
+    assert source.read_bytes() == original_source
+    assert supplement.read_bytes() == original_supplement
+
+
+@pytest.mark.parametrize('key', ['finished_at', 'completed_at', 'ran_at', 'ended_at'])
+def test_event_completion_time_beats_supplement(workspace, key):
+    repo, out = workspace
+    sync.write_json(out / 'data/program_times.json', {'mul': '2026-12-05T23:24:15+08:00'})
+    event = {'kind': 'program', 'slot_id': 'machine', 'actor': 'harness',
+             'ts': '2026-12-06T01:00:00Z',
+             'detail': {'program': 'mul', key: '2026-12-04T23:00:00+08:00'}}
+    (repo / 'events.jsonl').write_text(json.dumps(event) + '\n', encoding='utf-8')
+    sync.sync(repo, out)
+    assert json.loads((out / 'data/events.jsonl').read_text(encoding='utf-8')) == event
+    milestone = sync.read_json(out / 'data/milestones/mul.json')
+    assert milestone['date'] == '2026-12-04'
+    assert milestone['hardware_run'] == event
+
+
+@pytest.mark.parametrize('content', [None, '{broken', '[]', 'null', '42',
+                                     '{"mul": "bad"}', '{"mul": 123}',
+                                     '{"fact": "2026-12-06T00:34:00+08:00"}'])
+def test_missing_or_invalid_program_times(workspace, content):
+    repo, out = workspace
+    if content is not None:
+        (out / 'data/program_times.json').write_text(content, encoding='utf-8')
+    event = {'kind': 'program', 'slot_id': 'machine', 'actor': 'harness',
+             'ts': '2026-12-06T01:00:00Z', 'detail': {'program': 'mul'}}
+    (repo / 'events.jsonl').write_text(json.dumps(event) + '\n', encoding='utf-8')
+    sync.sync(repo, out, clean=True)
+    assert json.loads((out / 'data/events.jsonl').read_text(encoding='utf-8')) == event
+    assert sync.read_json(out / 'data/milestones/mul.json')['date'] == '2026-12-06'
+
+
+def test_program_times_only_enrich_hardware_events(tmp_path):
+    path = tmp_path / 'program_times.json'
+    sync.write_json(path, {'mul': '2026-12-05T23:24:15+08:00'})
+    events = [{'kind': 'program', 'slot_id': 'emulator', 'actor': 'python-emulator',
+               'detail': {'program': 'mul'}},
+              {'kind': 'pass', 'slot_id': 'machine', 'detail': {'program': 'mul'}}]
+    sync.supplement_program_times(events, path)
+    assert all('finished_at' not in e['detail'] for e in events)

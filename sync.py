@@ -171,19 +171,48 @@ def update_machine(machine, layout, events):
         goal['needs'] = list(dict.fromkeys(goal['needs'] + list(BOARD)))
 
 
+def iso_instant(value):
+    """Parse an ISO time using the site's convention: zone-less means UTC."""
+    if not isinstance(value, str) or 'T' not in value:
+        return None
+    try:
+        instant = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return instant if instant.tzinfo is not None else instant.replace(tzinfo=timezone.utc)
+
+
+def detail_finished_at(detail):
+    for key in ('finished_at', 'completed_at', 'ran_at', 'ended_at'):
+        instant = iso_instant(detail.get(key))
+        if instant is not None:
+            return instant
+    return None
+
+
+def supplement_program_times(events, path):
+    """Enrich output events only; malformed or absent editorial data is optional."""
+    try:
+        times = read_json(path)
+    except (OSError, ValueError):
+        return
+    if not isinstance(times, dict):
+        return
+    for event in events:
+        if not hardware_program(event):
+            continue
+        detail = event['detail']
+        value = times.get(detail['program'])
+        if detail_finished_at(detail) is None and iso_instant(value) is not None:
+            detail['finished_at'] = value
+
+
 def program_finished_at(event):
-    """Use the first valid ISO completion time; zone-less times mean UTC."""
-    detail = event.get('detail') or {}
-    for value in [detail.get(key) for key in
-                  ('finished_at', 'completed_at', 'ran_at', 'ended_at')] + [event['ts']]:
-        if not isinstance(value, str) or 'T' not in value:
-            continue
-        try:
-            instant = datetime.fromisoformat(value.replace('Z', '+00:00'))
-        except ValueError:
-            continue
-        if instant.tzinfo is None:
-            instant = instant.replace(tzinfo=timezone.utc)
+    """Use the first valid completion time, falling back to the event timestamp."""
+    instant = detail_finished_at(event.get('detail') or {})
+    if instant is None:
+        instant = iso_instant(event.get('ts'))
+    if instant is not None:
         return instant
     raise ValueError('program 事件缺少有效的 ISO 时间')
 
@@ -226,6 +255,7 @@ def sync(repo, out, clean=False):
     machine = read_json(machine_path if machine_path.exists() else SITE / 'data/machine.json')
     rt, layout = phase_rt(repo), floor_plan(repo)
     events, dropped = filtered_events(repo / 'events.jsonl')
+    supplement_program_times(events, out / 'data/program_times.json')
     update_machine(machine, layout, events)
     if clean:
         clean_outputs(out)

@@ -1,0 +1,443 @@
+{
+  "slot_id": "clock",
+  "run_id": "clock-live-20261206-01",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 21,
+  "cases_run": 21,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "F0": 16
+  },
+  "budget_rt": {
+    "F0": 16
+  },
+  "artifact_sha256": "b376b42c5b33893e885c7597559500b6243d6bd7d748c050780f689c9aa32094",
+  "block_count": 12110,
+  "size": [
+    220,
+    100,
+    112
+  ],
+  "ran_at": "2026-12-05T17:17:50.220661Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          48
+        ],
+        "actual": [
+          220,
+          100,
+          112
+        ]
+      }
+    },
+    {
+      "name": "idle",
+      "status": "PASS",
+      "detail": {
+        "duration_rt": 64
+      }
+    },
+    {
+      "name": "continuous_startup",
+      "status": "PASS",
+      "detail": {
+        "startup_rt": 16,
+        "max_rt": 16
+      }
+    },
+    {
+      "name": "continuous_schedule",
+      "status": "PASS",
+      "detail": {
+        "first_mismatch": null,
+        "cycles": 3
+      }
+    },
+    {
+      "name": "continuous_widths",
+      "status": "PASS",
+      "detail": {
+        "high_rt": {
+          "F0": [
+            8,
+            8,
+            8
+          ],
+          "F1": [
+            8,
+            8,
+            8
+          ],
+          "F2": [
+            8,
+            8,
+            8
+          ],
+          "F3": [
+            8,
+            8,
+            8
+          ],
+          "F4": [
+            8,
+            8,
+            8
+          ],
+          "F5": [
+            8,
+            8,
+            8
+          ],
+          "F6": [
+            8,
+            8,
+            8
+          ],
+          "F7": [
+            8,
+            8,
+            8
+          ]
+        },
+        "low_rt": {
+          "F0": [
+            2040,
+            2040
+          ],
+          "F1": [
+            2040,
+            2040
+          ],
+          "F2": [
+            2040,
+            2040
+          ],
+          "F3": [
+            2040,
+            2040
+          ],
+          "F4": [
+            2040,
+            2040
+          ],
+          "F5": [
+            2040,
+            2040
+          ],
+          "F6": [
+            2040,
+            2040
+          ],
+          "F7": [
+            2040,
+            2040
+          ]
+        }
+      }
+    },
+    {
+      "name": "continuous_spacing",
+      "status": "PASS",
+      "detail": [
+        [
+          256,
+          256,
+          256,
+          256,
+          256,
+          256,
+          256
+        ],
+        [
+          256,
+          256,
+          256,
+          256,
+          256,
+          256,
+          256
+        ],
+        [
+          256,
+          256,
+          256,
+          256,
+          256,
+          256,
+          256
+        ]
+      ]
+    },
+    {
+      "name": "continuous_period",
+      "status": "PASS",
+      "detail": {
+        "F0": [
+          2048,
+          2048
+        ],
+        "F1": [
+          2048,
+          2048
+        ],
+        "F2": [
+          2048,
+          2048
+        ],
+        "F3": [
+          2048,
+          2048
+        ],
+        "F4": [
+          2048,
+          2048
+        ],
+        "F5": [
+          2048,
+          2048
+        ],
+        "F6": [
+          2048,
+          2048
+        ],
+        "F7": [
+          2048,
+          2048
+        ]
+      }
+    },
+    {
+      "name": "stop_finishes_instruction",
+      "status": "PASS",
+      "detail": {
+        "first_mismatch": null
+      }
+    },
+    {
+      "name": "restart_startup",
+      "status": "PASS",
+      "detail": {
+        "startup_rt": 16,
+        "max_rt": 16
+      }
+    },
+    {
+      "name": "restart_schedule",
+      "status": "PASS",
+      "detail": {
+        "first_mismatch": null,
+        "cycles": 1
+      }
+    },
+    {
+      "name": "restart_widths",
+      "status": "PASS",
+      "detail": {
+        "high_rt": {
+          "F0": [
+            8
+          ],
+          "F1": [
+            8
+          ],
+          "F2": [
+            8
+          ],
+          "F3": [
+            8
+          ],
+          "F4": [
+            8
+          ],
+          "F5": [
+            8
+          ],
+          "F6": [
+            8
+          ],
+          "F7": [
+            8
+          ]
+        },
+        "low_rt": {
+          "F0": [],
+          "F1": [],
+          "F2": [],
+          "F3": [],
+          "F4": [],
+          "F5": [],
+          "F6": [],
+          "F7": []
+        }
+      }
+    },
+    {
+      "name": "restart_spacing",
+      "status": "PASS",
+      "detail": [
+        [
+          256,
+          256,
+          256,
+          256,
+          256,
+          256,
+          256
+        ]
+      ]
+    },
+    {
+      "name": "restart_period",
+      "status": "PASS",
+      "detail": {
+        "F0": [],
+        "F1": [],
+        "F2": [],
+        "F3": [],
+        "F4": [],
+        "F5": [],
+        "F6": [],
+        "F7": []
+      }
+    },
+    {
+      "name": "reset_function",
+      "status": "PASS",
+      "detail": {
+        "pin_assert_rt": 13735,
+        "quiet_rt": 13740,
+        "suppression_from_pin_rt": 5
+      }
+    },
+    {
+      "name": "reset_suppression_2rt",
+      "status": "BLOCKED",
+      "detail": {
+        "budget_rt": 2,
+        "measured_rt": 5,
+        "reference": "RESET boundary repeater rising edge"
+      }
+    },
+    {
+      "name": "recovery_idle",
+      "status": "PASS",
+      "detail": {}
+    },
+    {
+      "name": "recovery_startup",
+      "status": "PASS",
+      "detail": {
+        "startup_rt": 16,
+        "max_rt": 16
+      }
+    },
+    {
+      "name": "recovery_schedule",
+      "status": "PASS",
+      "detail": {
+        "first_mismatch": null,
+        "cycles": 1
+      }
+    },
+    {
+      "name": "recovery_widths",
+      "status": "PASS",
+      "detail": {
+        "high_rt": {
+          "F0": [
+            8
+          ],
+          "F1": [
+            8
+          ],
+          "F2": [
+            8
+          ],
+          "F3": [
+            8
+          ],
+          "F4": [
+            8
+          ],
+          "F5": [
+            8
+          ],
+          "F6": [
+            8
+          ],
+          "F7": [
+            8
+          ]
+        },
+        "low_rt": {
+          "F0": [],
+          "F1": [],
+          "F2": [],
+          "F3": [],
+          "F4": [],
+          "F5": [],
+          "F6": [],
+          "F7": []
+        }
+      }
+    },
+    {
+      "name": "recovery_spacing",
+      "status": "PASS",
+      "detail": [
+        [
+          256,
+          256,
+          256,
+          256,
+          256,
+          256,
+          256
+        ]
+      ]
+    },
+    {
+      "name": "recovery_period",
+      "status": "PASS",
+      "detail": {
+        "F0": [],
+        "F1": [],
+        "F2": [],
+        "F3": [],
+        "F4": [],
+        "F5": [],
+        "F6": [],
+        "F7": []
+      }
+    },
+    {
+      "name": "no_overlap",
+      "status": "PASS",
+      "detail": {}
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED",
+      "detail": "PRECHECK: three cycles, per-rt samples, stop/reset in selected phases; no 32-cycle/per-gt sweep"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

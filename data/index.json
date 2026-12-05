@@ -1,10 +1,10 @@
 {
   "slots": {
     "clock": {
-      "judge": false,
-      "model": false,
+      "judge": true,
+      "model": true,
       "report": false,
-      "model_blocks": 0
+      "model_blocks": 12110
     },
     "pc": {
       "judge": true,
@@ -91,5 +91,5 @@
       "model_blocks": 35149
     }
   },
-  "generated_at": "2026-12-05T16:58:18.535423Z"
+  "generated_at": "2026-12-05T17:21:49.829766Z"
 }

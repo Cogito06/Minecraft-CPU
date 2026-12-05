@@ -40,7 +40,8 @@
       "result": 120,
       "retired": 189,
       "rt_elapsed": 387072,
-      "evidence": "server"
+      "evidence": "server",
+      "finished_at": "2026-12-06T00:34:00+08:00"
     }
   }
 }
