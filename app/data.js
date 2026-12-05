@@ -67,6 +67,14 @@ export function isMachineProgram(e) {
     && e.status !== 'FAIL' && e.detail?.status !== 'FAIL';
 }
 
+// What the machine printed. Older runs store it as result, the calculator as display.
+export const programResult = (e) => e?.detail?.result ?? e?.detail?.display;
+// Every expression the machine got right for one goal, oldest first ("7×6=42").
+export function solvedExpressions(events, goalId) {
+  return events.filter((e) => isMachineProgram(e) && programGoal(e.detail?.program) === goalId && e.detail?.expression)
+    .map((e) => `${String(e.detail.expression).replace(/\*/g, '×').replace(/\//g, '÷').replace(/=$/, '')}=${programResult(e) ?? '?'}`);
+}
+
 export const claimURL = (machine) => machine.claim_url || '#';
 // Clock already has an offline build. The published model index currently
 // excludes it because it has no server judge result yet.
@@ -127,7 +135,7 @@ export function stateAt(data, t = Infinity) {
   const programs = {};
   for (const e of events) {
     if (e.t > t) break;
-    if (e.kind === 'program') { const p = programGoal(e.detail?.program); if (isMachineProgram(e) && p && !programs[p]) programs[p] = e; continue; }
+    if (e.kind === 'program') { const p = programGoal(e.detail?.program); if (isMachineProgram(e) && p) programs[p] = e; continue; }
     const s = slots[e.slot_id]; if (!s) continue;
     if (e.actor && !person(machine, e.actor).hidden) s.builders.add(e.actor);
     if (e.cell) { if (s.status === 'open') { s.status = 'claimed'; s.since = e.t; } continue; } // work on a cell means the part is being built; its result doesn't set the part's status

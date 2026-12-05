@@ -32,11 +32,13 @@ const assembly = goal.needs.map((id) => {
 
 const duration = D.programDuration(ev?.detail?.rt_elapsed);
 const statsHTML = ev ? `<div class="ms-stats">
-  <div><b>${D.esc(ev.detail?.result ?? '—')}</b><span>算出的结果</span></div>
+  <div><b>${D.esc(D.programResult(ev) ?? '—')}</b><span>算出的结果</span></div>
   <div><b>${D.esc(ev.detail?.retired ?? '—')}</b><span>条指令执行完</span></div>
   <div><b>${D.esc(duration.prefix + duration.value)}<small> ${D.esc(duration.unit)}</small></b><span>${D.esc(D.text('timeInWorld'))}</span></div>
   <div><b>${goal.needs.length}<small> 块</small></b><span>${D.esc(D.text('partsWorking'))} · ${D.esc(D.buildersText(data))}</span></div></div>` : '';
 
+const solved = D.solvedExpressions(data.events, goal.id);
+const solvedHTML = solved.length ? `<p class="ms-solved">整机上已经算对：${solved.map((x) => `<b>${D.esc(x)}</b>`).join('、')}</p>` : '';
 const badge = g.done ? `<span class="badge">${D.fmtProgramDate(ev)}在整机上跑通</span>` : `<span class="badge pre">${D.esc(D.text('pendingGoal'))}</span>`;
 const by = ms?.authors?.length ? `<span class="av ${ms.authors[0].agent ? 'agent' : ''}" style="background:hsl(${D.hue(ms.authors[0].name)} 55% 42%)">${D.initials(ms.authors[0].name)}</span><span>${D.authorsLine(ms.authors)}${g.done ? ' · ' + D.fmtProgramDate(ev) : ''}</span>` : '';
 
@@ -91,6 +93,7 @@ root.innerHTML = `
   <div class="goal-world" id="goalWorld"></div>
   ${consoleHTML}
   ${statsHTML}
+  ${solvedHTML}
   <div class="ms-body">
     ${g.done && ms?.why ? `<h2>这一步意味着什么</h2>${P(ms.why)}` : ''}
     ${ms?.how ? `<h2>它是怎么算的</h2>${P(ms.how)}${ladderHTML}` : ''}

@@ -726,3 +726,6 @@ svg.leaders path.stem.hot { stroke: #ffd38a; }
 .console { border-color: var(--kit-line); background: linear-gradient(145deg, #262d58, #161b38 75%);
   box-shadow: inset 2px 2px var(--kit-hi), inset -3px -3px var(--kit-lo), 0 6px 0 #12162c, 0 10px 24px #0b0e1f66; }
 .c-code, .c-core, .c-map { background: #0e1128a8; }
+
+.ms-solved { margin: 10px 0 0; color: #d4dfdf; }
+.ms-solved b { color: #ffd38a; font-family: var(--mono); font-weight: 400; }

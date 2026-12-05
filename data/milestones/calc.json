@@ -2,7 +2,7 @@
   "goal": "calc",
   "title": "计算器：把结果送到数码管",
   "authors": [],
-  "date": null,
+  "date": "2026-12-06",
   "lede": "这段程序把 12+34 的结果拆成十位和个位，演示怎样把数字送到显示通路。可以在下方回放程序。",
   "program": "      LDI 34\n      STA 1\n      LDI 12\n      ADD 1        ; A = 12 + 34\n      STA 0\n      LDI 0\n      STA 2        ; 十位 = 0\n      LDI 10\n      STA 3\n      LDI 1\n      STA 4\ntens: LDA 0\n      SUB 3\n      JC  ones     ; 不够 10 了\n      STA 0\n      LDA 2\n      ADD 4\n      STA 2        ; 十位 + 1\n      JMP tens\nones: LDA 0\n      OUT 0        ; 个位\n      LDA 2\n      OUT 1        ; 十位\n      LDI 15\n      OUT 2        ; 百位不亮\n      HLT",
   "ram_init": {},
@@ -23,7 +23,31 @@
     "这段回放展示显示转换；完整的按键和四则运算还需要整机验证。"
   ],
   "next": "",
-  "status": "还没在整机上跑通",
-  "completed": false,
-  "hardware_run": null
+  "status": "已在整机上跑通",
+  "completed": true,
+  "hardware_run": {
+    "ts": "2026-12-05T20:03:40.058411Z",
+    "kind": "program",
+    "slot_id": "machine",
+    "run_id": "machine-calc-live-7x6-1",
+    "actor": "claude",
+    "detail": {
+      "program": "calc",
+      "expression": "7*6=",
+      "display": "42",
+      "rem": 0,
+      "retired": 266,
+      "rt_elapsed": 544768,
+      "per_key_instructions": [
+        45,
+        42,
+        45,
+        134
+      ],
+      "evidence": "server",
+      "finished_at": "2026-12-06T04:02:18+08:00",
+      "stale_before": 0,
+      "stale_after": 0
+    }
+  }
 }

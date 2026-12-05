@@ -368,7 +368,7 @@ function renderGoals() {
     else if (!g.missing.length) { cls += ' ready'; sub = D.text('readyGoal'); }
     else sub = D.text('pendingGoal');
     const digits = D.site().display.goalDigits;
-    const shown = g.done ? String(g.event.detail?.result ?? g.screen ?? '').slice(0, digits) : '-'.repeat(digits);
+    const shown = g.done ? String(D.programResult(g.event) ?? g.screen ?? '').slice(0, digits) : '-'.repeat(digits);
     const parts = g.needs.map((id) => {
       const st = state.slots[id]?.status || 'open';
       const c = g.done || st === 'integrated' ? 'i' : st === 'open' ? 'o' : 'b';
@@ -636,7 +636,7 @@ $('dataBtn').addEventListener('click', () => {
       <td>${j?.ran_at ? D.fmtDate(Date.parse(j.ran_at), true) : '—'}</td>
       <td>${j ? `<a href="data/judge/${encodeURIComponent(s.id)}.json">原始数据</a>` : ''}</td></tr>`;
   }).join('');
-  const progs = data.events.filter((e) => e.kind === 'program').map((e) => `<tr><td><b>${D.esc(D.programName(e.detail?.program) || e.detail?.program)}</b></td><td class="num">${D.esc(e.detail?.result ?? '—')}</td><td class="num">${D.esc(e.detail?.retired ?? '—')}</td><td>${e.detail?.rt_elapsed != null ? `${D.esc(D.text('approximately'))} ${D.esc(D.programDuration(e.detail.rt_elapsed).value)} ${D.esc(D.programDuration(e.detail.rt_elapsed).unit)} <span class="num" style="color:var(--card-mute)">(${e.detail.rt_elapsed} ${D.esc(D.text('timeUnit'))})</span>` : '—'}</td><td>${D.fmtProgramDate(e, true)}</td><td class="num">${D.esc(e.run_id || '')}</td></tr>`).join('');
+  const progs = data.events.filter((e) => e.kind === 'program').map((e) => `<tr><td><b>${D.esc(D.programName(e.detail?.program) || e.detail?.program)}</b></td><td class="num">${D.esc(D.programResult(e) ?? '—')}</td><td class="num">${D.esc(e.detail?.retired ?? '—')}</td><td>${e.detail?.rt_elapsed != null ? `${D.esc(D.text('approximately'))} ${D.esc(D.programDuration(e.detail.rt_elapsed).value)} ${D.esc(D.programDuration(e.detail.rt_elapsed).unit)} <span class="num" style="color:var(--card-mute)">(${e.detail.rt_elapsed} ${D.esc(D.text('timeUnit'))})</span>` : '—'}</td><td>${D.fmtProgramDate(e, true)}</td><td class="num">${D.esc(e.run_id || '')}</td></tr>`).join('');
   $('sheetIn').innerHTML = `<h2>${D.esc(D.text('dataHeading'))}</h2><p class="sub">${D.esc(D.text('dataDescription'))}</p>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>零件</th><th>状态</th><th>测试</th><th>用例</th><th>摆放</th><th>${D.esc(D.text('latencyHeading'))}</th><th>${D.esc(D.text('blockLabel'))}</th><th>大小</th><th>测试时间</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <h2 style="margin-top:30px;font-size:18px">${D.esc(D.text('programsHeading'))}</h2>
