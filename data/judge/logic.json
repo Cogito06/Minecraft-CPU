@@ -1,0 +1,65 @@
+{
+  "slot_id": "logic",
+  "run_id": "logic-sprint-1205-0407",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 64,
+  "cases_run": 64,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "Y": 20
+  },
+  "budget_rt": {
+    "Y": 4
+  },
+  "artifact_sha256": "ff1e2a650491ebc6863280d6f8e01385ed5056ece144a3ad6820c447e58e3168",
+  "block_count": 5178,
+  "size": [
+    68,
+    16,
+    114
+  ],
+  "ran_at": "2026-12-04T20:14:16.247170Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          48
+        ],
+        "actual": [
+          68,
+          16,
+          114
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

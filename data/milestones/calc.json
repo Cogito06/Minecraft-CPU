@@ -1,0 +1,29 @@
+{
+  "goal": "calc",
+  "title": "计算器：把结果送到数码管",
+  "authors": [],
+  "date": null,
+  "lede": "这段程序把 12+34 的结果拆成十位和个位，演示怎样把数字送到显示通路。可以在下方回放程序。",
+  "program": "      LDI 34\n      STA 1\n      LDI 12\n      ADD 1        ; A = 12 + 34\n      STA 0\n      LDI 0\n      STA 2        ; 十位 = 0\n      LDI 10\n      STA 3\n      LDI 1\n      STA 4\ntens: LDA 0\n      SUB 3\n      JC  ones     ; 不够 10 了\n      STA 0\n      LDA 2\n      ADD 4\n      STA 2        ; 十位 + 1\n      JMP tens\nones: LDA 0\n      OUT 0        ; 个位\n      LDA 2\n      OUT 1        ; 十位\n      LDI 15\n      OUT 2        ; 百位不亮\n      HLT",
+  "ram_init": {},
+  "watch": [
+    0,
+    2
+  ],
+  "watch_names": {
+    "0": "剩下的数",
+    "2": "十位"
+  },
+  "readout": "display",
+  "why": [
+    "键盘和数码管让人可以输入算式、读取十进制结果。"
+  ],
+  "how": [
+    "程序反复减去 10，记录十位，剩下的数就是个位。",
+    "这段回放展示显示转换；完整的按键和四则运算还需要整机验证。"
+  ],
+  "next": "",
+  "status": "还没在整机上跑通",
+  "completed": false,
+  "hardware_run": null
+}

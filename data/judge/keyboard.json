@@ -1,0 +1,69 @@
+{
+  "slot_id": "keyboard",
+  "run_id": "keyboard-sprint-1205-1452",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 58,
+  "cases_run": 58,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "KEY": 169,
+    "PENDING": 165,
+    "READY": 199
+  },
+  "budget_rt": {
+    "KEY": 2,
+    "PENDING": 2,
+    "READY": 2
+  },
+  "artifact_sha256": "f349d7bf9577ea0b3bff136969b8ef0d628f55067720d3ace593ad0471163d7e",
+  "block_count": 64701,
+  "size": [
+    320,
+    10,
+    1026
+  ],
+  "ran_at": "2026-12-05T08:06:09.285013Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          48
+        ],
+        "actual": [
+          320,
+          10,
+          1026
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

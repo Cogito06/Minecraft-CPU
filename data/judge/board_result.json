@@ -1,0 +1,51 @@
+{
+  "slot_id": "board_result",
+  "run_id": "board_result-sprint-1205-1922",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 64,
+  "cases_run": 64,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "RESULT": 159,
+    "C_RESULT": 111
+  },
+  "budget_rt": {
+    "RESULT": 256,
+    "C_RESULT": 256
+  },
+  "artifact_sha256": "9cc4cc3af9c73f8bdafd9b003aef8cf4df466d6ec58480bae5c08cc62db4ea9f",
+  "block_count": 35149,
+  "size": [
+    180,
+    48,
+    400
+  ],
+  "ran_at": "2026-12-05T11:58:40.729773Z",
+  "gates": [
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

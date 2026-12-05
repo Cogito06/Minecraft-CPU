@@ -1,0 +1,299 @@
+"""Publish static data by reading existing artifacts, without executing source jobs.
+
+Use the repository .venv; nbtlib counts the copied Sponge v3 model blocks.
+"""
+import argparse
+import ast
+import hashlib
+import json
+import shutil
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+SITE = Path(__file__).resolve().parent
+BOARD = {
+    'board_run': ('运行控制', [448, 0], '分发启动和复位信号，控制机器运行。'),
+    'board_phases': ('相位分发', [448, 96], '把八个相位信号送到各个零件。'),
+    'board_operand': ('操作数通路', [448, 192], '选择内存、立即数或键盘作为运算输入。'),
+    'board_result': ('结果通路', [448, 288], '选择加减、逻辑或移位的结果。'),
+}
+WAITING = '还没在整机上跑通'
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+
+
+def sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def phase_rt(repo):
+    # Parse the constant without importing or executing the harness.
+    tree = ast.parse((repo / 'harness/constants.py').read_text(encoding='utf-8'))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == 'PHASE_RT' for t in node.targets
+        ):
+            value = ast.literal_eval(node.value)
+            if isinstance(value, int) and value > 0:
+                return value
+    raise ValueError('harness/constants.py 缺少有效的 PHASE_RT')
+
+
+def floor_plan(repo):
+    # The allowed report snapshot is already machine-local: +3000 X/Z is absent.
+    report = (repo / 'MODULES-A-BOARD-REPORT.md').read_text(encoding='utf-8')
+    section = report.split('### Real-size floor plan', 1)[1].split('\n### ', 1)[0]
+    rows = {}
+    for line in section.splitlines():
+        cols = [c.strip() for c in line.strip().strip('|').split('|')]
+        if len(cols) >= 4 and cols[1].startswith('[') and cols[2].startswith('['):
+            rows[cols[0]] = {'origin': json.loads(cols[2]), 'size': json.loads(cols[1]),
+                             'rotation': int(cols[3])}
+    if not rows:
+        raise ValueError('Real-size floor plan 没有有效的模块坐标')
+    return rows
+
+
+def hardware_program(event):
+    """Only accept whole-machine events with explicit hardware provenance."""
+    if event.get('kind') != 'program':
+        return False
+    if event.get('slot_id') not in (None, 'machine', 'board', 'cpu', 'whole_machine'):
+        return False
+    actor = str(event.get('actor', '')).lower()
+    detail = event.get('detail')
+    if not isinstance(detail, dict) or detail.get('program') not in ('mul', 'fact', 'calc'):
+        return False
+    evidence = str(event.get('evidence', detail.get('evidence', ''))).lower()
+    if ('emulat' in actor or 'simulat' in actor
+            or evidence in ('emulator', 'simulation', 'reference', 'offline')):
+        return False
+    # Legacy documented harness events use slot_id=null and actor=harness.
+    return evidence in ('server', 'live', 'hardware') or actor == 'harness'
+
+
+def filtered_events(path):
+    good, dropped = [], 0
+    if not path.exists():
+        return good, dropped
+    for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+            if not isinstance(event, dict):
+                raise ValueError('事件不是对象')
+        except ValueError:
+            print(f'events.jsonl 第 {number} 行不是合法事件，跳过')
+            dropped += 1
+            continue
+        sid = str(event.get('slot_id') or '')
+        if (sid in ('emulator', 'not1') or sid.startswith(('example_', 'wire1'))
+                or (event.get('kind') == 'program' and not hardware_program(event))):
+            dropped += 1
+            continue
+        good.append(event)
+    return good, dropped
+
+
+def model_blocks(path):
+    import nbtlib
+    root = nbtlib.load(str(path))
+    root = root.get('Schematic', root)
+    blocks = root['Blocks']
+    palette = {int(v): k.split('[', 1)[0] for k, v in blocks['Palette'].items()}
+    air = {'minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'}
+    value = shift = count = entries = 0
+    for byte in blocks['Data']:
+        byte = int(byte) & 255
+        value |= (byte & 127) << shift
+        if byte & 128:
+            shift += 7
+            if shift > 28:
+                raise ValueError(f'{path}: 无效的方块 VarInt')
+            continue
+        count += palette[value] not in air
+        entries += 1
+        value = shift = 0
+    if shift or entries != int(root['Width']) * int(root['Height']) * int(root['Length']):
+        raise ValueError(f'{path}: 方块数组尺寸不符')
+    return count
+
+
+def clean_outputs(out):
+    # Verify absolute targets before any deletion; never follow a redirection.
+    targets = [out / 'data/events.jsonl'] + [out / p for p in
+               ('data/judge', 'models', 'data/reports', 'data/cells')]
+    for path in targets:
+        junction = getattr(path, 'is_junction', lambda: False)()
+        if not path.resolve().is_relative_to(out) or path.is_symlink() or junction:
+            raise ValueError(f'拒绝清理重定向路径：{path}')
+    for path in targets:
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
+
+
+def update_machine(machine, layout, events):
+    machine['slots'] = [s for s in machine['slots']
+                        if s['id'] != 'board' and not s['id'].startswith('cell_')]
+    ids = {s['id'] for s in machine['slots']}
+    for sid, (name, at, blurb) in BOARD.items():
+        if sid not in ids:
+            machine['slots'].append({'id': sid, 'name': name, 'at': at,
+                                     'size': [68, 32, 64], 'blurb': blurb})
+    for slot in machine['slots']:
+        slot['real'] = layout[slot['id']]
+        slot.pop('claim_url', None)
+    machine['real_source'] = 'MODULES-A-BOARD-REPORT.md#real-size-floor-plan'
+    machine['real_offset'] = [0, 0, 0]
+    machine['cells'] = {k: ('board_operand' if v == 'board' else v)
+                        for k, v in machine.get('cells', {}).items()}
+    people = machine.setdefault('people', {})
+    for actor in sorted({e['actor'] for e in events if e.get('actor')}):
+        people.setdefault(actor, {'name': actor})
+    for phase in machine.get('phases', []):
+        if phase['label'] == '拼装':
+            phase['planned'] = not any(e.get('kind') == 'integrated' for e in events)
+        elif phase['label'] == '跑通程序':
+            phase['planned'] = not any(hardware_program(e) for e in events)
+        else:
+            phase.setdefault('planned', False)
+    for goal in machine.get('goals', []):
+        goal['needs'] = list(dict.fromkeys(goal['needs'] + list(BOARD)))
+
+
+def program_finished_at(event):
+    """Use the first valid ISO completion time; zone-less times mean UTC."""
+    detail = event.get('detail') or {}
+    for value in [detail.get(key) for key in
+                  ('finished_at', 'completed_at', 'ran_at', 'ended_at')] + [event['ts']]:
+        if not isinstance(value, str) or 'T' not in value:
+            continue
+        try:
+            instant = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        except ValueError:
+            continue
+        if instant.tzinfo is None:
+            instant = instant.replace(tzinfo=timezone.utc)
+        return instant
+    raise ValueError('program 事件缺少有效的 ISO 时间')
+
+
+def program_date(event):
+    return program_finished_at(event).astimezone(timezone(timedelta(hours=8))).date().isoformat()
+
+
+def update_milestones(out, events):
+    texts = {
+        'mul': ('用循环计算 6×7', '把 6 累加 7 次，目标是让 A 寄存器得到 42。可以在下方回放程序，观察内存和寄存器怎样变化。',
+                ['这台机器用加法和跳转实现乘法：每转一圈加一个 6，直到乘数减到 0。', '整机运行需要时钟、控制、存储和运算通路共同配合。'],
+                ['RAM[0] 放 6，RAM[1] 放 7，RAM[2] 保存累加结果。', '下方回放展示程序逐条执行的过程，整机结果以实际运行记录为准。']),
+        'fact': ('用同一套零件计算 5!', '这段程序通过嵌套循环计算 1×2×3×4×5，目标结果是 120。可以在下方回放程序。',
+                 ['换一段程序，就能让同一套运算和存储零件处理另一种计算。'],
+                 ['外层从 5 数到 1，内层用重复加法实现乘法。', '回放中可以观察计数器、临时和与结果的变化。']),
+        'calc': ('计算器：把结果送到数码管', '这段程序把 12+34 的结果拆成十位和个位，演示怎样把数字送到显示通路。可以在下方回放程序。',
+                 ['键盘和数码管让人可以输入算式、读取十进制结果。'],
+                 ['程序反复减去 10，记录十位，剩下的数就是个位。', '这段回放展示显示转换；完整的按键和四则运算还需要整机验证。']),
+    }
+    for gid, text in texts.items():
+        path = out / 'data/milestones' / f'{gid}.json'
+        source = path if path.exists() else SITE / 'data/milestones' / f'{gid}.json'
+        milestone = read_json(source)
+        completed = [e for e in events if hardware_program(e) and e['detail']['program'] == gid]
+        latest = completed[-1] if completed else None
+        milestone.update(status='已在整机上跑通' if latest else WAITING,
+                         completed=bool(latest), date=program_date(latest) if latest else None,
+                         hardware_run=latest, authors=[])
+        # Preserve program, RAM, watch, readout and ladder for the JS replay.
+        milestone['title'], milestone['lede'], milestone['why'], milestone['how'] = text
+        write_json(path, milestone)
+
+
+def sync(repo, out, clean=False):
+    repo, out = Path(repo).resolve(), Path(out).resolve()
+    if out == repo or repo.is_relative_to(out):
+        raise ValueError('输出目录必须与源仓库分离，或位于源仓库的子目录')
+    machine_path = out / 'data/machine.json'
+    machine = read_json(machine_path if machine_path.exists() else SITE / 'data/machine.json')
+    rt, layout = phase_rt(repo), floor_plan(repo)
+    events, dropped = filtered_events(repo / 'events.jsonl')
+    update_machine(machine, layout, events)
+    if clean:
+        clean_outputs(out)
+    for folder in ('data/judge', 'data/cells', 'data/reports', 'models'):
+        (out / folder).mkdir(parents=True, exist_ok=True)
+    write_json(machine_path, machine)
+    index, provisional_count = {}, 0
+    for slot in machine['slots']:
+        sid = slot['id']
+        latest = repo / 'runs' / sid / 'latest.json'
+        judge = read_json(latest) if latest.exists() else None
+        model = out / 'models' / f'{sid}.schem'
+        # Withdraw stale data even without --clean, including old b64 variants.
+        model.unlink(missing_ok=True)
+        model.with_suffix('.schem.b64.txt').unlink(missing_ok=True)
+        target_judge = out / 'data/judge' / f'{sid}.json'
+        target_judge.unlink(missing_ok=True)
+        accepted = repo / 'modules' / sid / 'accepted/module.schem'
+        candidate = repo / 'modules' / sid / 'module.schem'
+        selected, provisional, model_bytes = None, False, None
+        if accepted.exists():
+            selected = accepted
+        elif judge and judge.get('status') == 'PASS' and candidate.exists():
+            # Hash and publish one byte snapshot: source jobs may replace the
+            # module while sync is running.
+            model_bytes = candidate.read_bytes()
+            actual = hashlib.sha256(model_bytes).hexdigest()
+            if actual == judge.get('artifact_sha256'):
+                selected, provisional = candidate, True
+            else:
+                print(f'{sid}: SHA256 不一致，不拷模型（判分 {judge.get("artifact_sha256")}；文件 {actual}）')
+        else:
+            print(f'{sid}: 无 accepted 模型且缺少 PASS/匹配产物，不拷模型')
+        blocks = 0
+        if selected:
+            model.write_bytes(model_bytes if provisional else selected.read_bytes())
+            blocks = model_blocks(model)
+        if judge:
+            judge.update(provisional=provisional, phase_rt=rt, budget_provisional=True)
+            write_json(target_judge, judge)
+        provisional_count += provisional
+        index[sid] = {'judge': bool(judge), 'model': selected is not None,
+                      'report': (out / f'data/reports/{sid}.json').is_file(), 'model_blocks': blocks}
+    for latest in sorted((repo / 'runs').glob('cell_*/latest.json')):
+        judge = read_json(latest)
+        judge.update(phase_rt=rt, budget_provisional=True, provisional=False)
+        write_json(out / 'data/cells' / f'{latest.parent.name}.json', judge)
+    (out / 'data/events.jsonl').write_text(
+        ''.join(json.dumps(e, ensure_ascii=False) + '\n' for e in events), encoding='utf-8', newline='\n')
+    update_milestones(out, events)
+    write_json(out / 'data/index.json', {
+        'slots': index, 'generated_at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')})
+    print(f'同步完成：{len(index)} 槽；judge {sum(v["judge"] for v in index.values())}；'
+          f'模型 {sum(v["model"] for v in index.values())}（provisional {provisional_count}）；'
+          f'报告 {sum(v["report"] for v in index.values())}')
+    print(f'事件：保留 {len(events)}，过滤/跳过 {dropped}；整机 program {sum(hardware_program(e) for e in events)}')
+    print(f'模型非空气方块：{sum(v["model_blocks"] for v in index.values())}；phase_rt={rt}；输出 {out}')
+    return index
+
+
+def main():
+    parser = argparse.ArgumentParser(description='把真实判分、模型和事件同步到静态站点（不连接服务器）')
+    parser.add_argument('repo', nargs='?', type=Path, default=SITE.parent, help='只读源仓库路径')
+    parser.add_argument('--out', type=Path, default=SITE, help='输出目录，默认 sync.py 所在目录')
+    parser.add_argument('--clean', action='store_true', help='先清理 events、judge、models、reports、cells')
+    args = parser.parse_args()
+    sync(args.repo, args.out, args.clean)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,51 @@
+{
+  "slot_id": "cell_full_adder",
+  "run_id": "2026-12-04T141647484094",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 8,
+  "cases_run": 8,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "S": 14,
+    "COUT": 11
+  },
+  "budget_rt": {
+    "S": 16,
+    "COUT": 16
+  },
+  "artifact_sha256": "4d1f57ba1f0177b2dfc0972e25b871f49f9457fc1572781534164182c53a98d9",
+  "block_count": 337,
+  "size": [
+    19,
+    10,
+    25
+  ],
+  "ran_at": "2026-12-04T14:17:45.405925Z",
+  "gates": [
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "phase_rt": 256,
+  "budget_provisional": true,
+  "provisional": false
+}

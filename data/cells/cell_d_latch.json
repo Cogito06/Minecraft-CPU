@@ -1,0 +1,49 @@
+{
+  "slot_id": "cell_d_latch",
+  "run_id": "2026-12-04T141844750634",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 12,
+  "cases_run": 12,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "Q": 4
+  },
+  "budget_rt": {
+    "Q": 2
+  },
+  "artifact_sha256": "f9f640b646ae18d0fe3bf985460eb40cf91ed1354d5130b4df6ffcaed5564197",
+  "block_count": 33,
+  "size": [
+    9,
+    5,
+    6
+  ],
+  "ran_at": "2026-12-04T14:20:08.056694Z",
+  "gates": [
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "phase_rt": 256,
+  "budget_provisional": true,
+  "provisional": false
+}

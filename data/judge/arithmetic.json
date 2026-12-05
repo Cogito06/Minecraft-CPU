@@ -1,0 +1,67 @@
+{
+  "slot_id": "arithmetic",
+  "run_id": "arithmetic-step-1205-0048",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 64,
+  "cases_run": 64,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "Y": 134,
+    "C": 130
+  },
+  "budget_rt": {
+    "Y": 16,
+    "C": 16
+  },
+  "artifact_sha256": "fc74cf400e1ea42c8d38599b5764f5d50662477e5bbf5bc054bc251f9697b3bc",
+  "block_count": 14845,
+  "size": [
+    160,
+    48,
+    176
+  ],
+  "ran_at": "2026-12-04T17:45:00.859794Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          64
+        ],
+        "actual": [
+          160,
+          48,
+          176
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

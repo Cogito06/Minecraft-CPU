@@ -1,0 +1,107 @@
+{"ts": "2026-12-04T11:34:40.440071Z", "kind": "claimed", "slot_id": "cell_full_adder", "run_id": "2026-12-04T113440312792", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T11:35:34.930863Z", "kind": "fail", "slot_id": "cell_full_adder", "run_id": "2026-12-04T113440312792", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T11:35:35.515287Z", "kind": "claimed", "slot_id": "cell_d_latch", "run_id": "2026-12-04T113535435875", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T11:35:48.465378Z", "kind": "fail", "slot_id": "cell_d_latch", "run_id": "2026-12-04T113535435875", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T11:35:48.925212Z", "kind": "claimed", "slot_id": "cell_mux2", "run_id": "2026-12-04T113548808217", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T11:36:41.478793Z", "kind": "fail", "slot_id": "cell_mux2", "run_id": "2026-12-04T113548808217", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T11:36:42.300555Z", "kind": "claimed", "slot_id": "cell_adder8", "run_id": "2026-12-04T113641830655", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T11:43:35.973617Z", "kind": "fail", "slot_id": "cell_adder8", "run_id": "2026-12-04T113641830655", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T11:43:36.657290Z", "kind": "claimed", "slot_id": "cell_latch8", "run_id": "2026-12-04T114336310380", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T11:44:06.324456Z", "kind": "fail", "slot_id": "cell_latch8", "run_id": "2026-12-04T114336310380", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T11:44:07.115805Z", "kind": "claimed", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T114406646331", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T11:50:59.132693Z", "kind": "fail", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T114406646331", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T12:09:12.726243Z", "kind": "claimed", "slot_id": "cell_mux2", "run_id": "2026-12-04T120912605692", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T12:10:05.248510Z", "kind": "fail", "slot_id": "cell_mux2", "run_id": "2026-12-04T120912605692", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T12:10:05.915192Z", "kind": "claimed", "slot_id": "cell_full_adder", "run_id": "2026-12-04T121005776305", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T12:10:59.709633Z", "kind": "fail", "slot_id": "cell_full_adder", "run_id": "2026-12-04T121005776305", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T12:11:00.166672Z", "kind": "claimed", "slot_id": "cell_d_latch", "run_id": "2026-12-04T121100085095", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T12:11:12.998240Z", "kind": "fail", "slot_id": "cell_d_latch", "run_id": "2026-12-04T121100085095", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T13:15:53.909127Z", "kind": "claimed", "slot_id": "cell_mux2", "run_id": "2026-12-04T131553872649", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T13:16:45.774845Z", "kind": "fail", "slot_id": "cell_mux2", "run_id": "2026-12-04T131553872649", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T13:16:46.321924Z", "kind": "claimed", "slot_id": "cell_full_adder", "run_id": "2026-12-04T131646279785", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T13:17:39.496170Z", "kind": "precheck", "slot_id": "cell_full_adder", "run_id": "2026-12-04T131646279785", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T13:17:39.921672Z", "kind": "claimed", "slot_id": "cell_d_latch", "run_id": "2026-12-04T131739885568", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T13:17:52.192506Z", "kind": "fail", "slot_id": "cell_d_latch", "run_id": "2026-12-04T131739885568", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T13:18:02.303253Z", "kind": "claimed", "slot_id": "cell_adder8", "run_id": "2026-12-04T131801821123", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T13:24:55.979189Z", "kind": "fail", "slot_id": "cell_adder8", "run_id": "2026-12-04T131801821123", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T13:24:56.920496Z", "kind": "claimed", "slot_id": "cell_latch8", "run_id": "2026-12-04T132456560227", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T13:25:27.360216Z", "kind": "fail", "slot_id": "cell_latch8", "run_id": "2026-12-04T132456560227", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T13:25:28.254271Z", "kind": "claimed", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T132527768699", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T13:32:20.575115Z", "kind": "fail", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T132527768699", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T14:06:31.258302Z", "kind": "claimed", "slot_id": "cell_latch8", "run_id": "2026-12-04T140630908901", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:09:39.698253Z", "kind": "precheck", "slot_id": "cell_latch8", "run_id": "2026-12-04T140630908901", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T14:09:40.622924Z", "kind": "claimed", "slot_id": "cell_adder8", "run_id": "2026-12-04T140940224982", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:16:39.952372Z", "kind": "precheck", "slot_id": "cell_adder8", "run_id": "2026-12-04T140940224982", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T14:16:47.526770Z", "kind": "claimed", "slot_id": "cell_full_adder", "run_id": "2026-12-04T141647484094", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:17:45.482681Z", "kind": "precheck", "slot_id": "cell_full_adder", "run_id": "2026-12-04T141647484094", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T14:17:46.432966Z", "kind": "claimed", "slot_id": "cell_mux2", "run_id": "2026-12-04T141746374912", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:18:44.401077Z", "kind": "precheck", "slot_id": "cell_mux2", "run_id": "2026-12-04T141746374912", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T14:18:44.783412Z", "kind": "claimed", "slot_id": "cell_d_latch", "run_id": "2026-12-04T141844750634", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:20:08.182400Z", "kind": "precheck", "slot_id": "cell_d_latch", "run_id": "2026-12-04T141844750634", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T14:20:16.665255Z", "kind": "claimed", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T142016184471", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:27:15.350040Z", "kind": "fail", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T142016184471", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T14:41:00.729541Z", "kind": "claimed", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T144100230785", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:45:16.602170Z", "kind": "claimed", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T144516114791", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T14:52:16.936028Z", "kind": "precheck", "slot_id": "cell_mux2x8", "run_id": "2026-12-04T144516114791", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T16:04:46.184099Z", "kind": "claimed", "slot_id": "arithmetic", "run_id": "2026-12-04T160443583649", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T16:14:53.560469Z", "kind": "claimed", "slot_id": "arithmetic", "run_id": "arith-sprint", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T16:15:03.825600Z", "kind": "fail", "slot_id": "arithmetic", "run_id": "arith-sprint", "actor": "codex", "detail": {"status": "INFRA_ERROR", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T16:15:06.963995Z", "kind": "claimed", "slot_id": "arithmetic", "run_id": "arith-step", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T16:15:51.282398Z", "kind": "fail", "slot_id": "arithmetic", "run_id": "arith-step", "actor": "codex", "detail": {"status": "INFRA_ERROR", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T16:22:45.655037Z", "kind": "claimed", "slot_id": "arithmetic", "run_id": "arith-sprint", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T16:43:43.075694Z", "kind": "claimed", "slot_id": "arithmetic", "run_id": "arith-step", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T16:48:11.177700Z", "kind": "claimed", "slot_id": "arithmetic", "run_id": "arithmetic-sprint-1205-0048", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T17:17:06.710218Z", "kind": "precheck", "slot_id": "arithmetic", "run_id": "arithmetic-sprint-1205-0048", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T17:17:09.889805Z", "kind": "claimed", "slot_id": "arithmetic", "run_id": "arithmetic-step-1205-0048", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T17:45:00.901394Z", "kind": "precheck", "slot_id": "arithmetic", "run_id": "arithmetic-step-1205-0048", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T17:45:01.652259Z", "kind": "claimed", "slot_id": "logic", "run_id": "logic-sprint-1205-0048", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T17:51:53.341872Z", "kind": "fail", "slot_id": "logic", "run_id": "logic-sprint-1205-0048", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T17:51:53.848424Z", "kind": "claimed", "slot_id": "shifter", "run_id": "shifter-sprint-1205-0048", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T17:58:44.549913Z", "kind": "fail", "slot_id": "shifter", "run_id": "shifter-sprint-1205-0048", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T17:58:52.304874Z", "kind": "claimed", "slot_id": "rom", "run_id": "rom-sprint-1205-0048", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T18:06:13.928168Z", "kind": "precheck", "slot_id": "rom", "run_id": "rom-sprint-1205-0048", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T18:06:21.814635Z", "kind": "claimed", "slot_id": "a_flags", "run_id": "a_flags-sprint-1205-0048", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T18:06:24.634541Z", "kind": "fail", "slot_id": "a_flags", "run_id": "a_flags-sprint-1205-0048", "actor": "codex", "detail": {"status": "INFRA_ERROR", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T18:06:33.024194Z", "kind": "claimed", "slot_id": "pc", "run_id": "pc-sprint-1205-0048", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T18:06:36.064416Z", "kind": "fail", "slot_id": "pc", "run_id": "pc-sprint-1205-0048", "actor": "codex", "detail": {"status": "INFRA_ERROR", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T18:11:13.010355Z", "kind": "claimed", "slot_id": "a_flags", "run_id": "a_flags-sprint-1205-0211", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T18:12:20.787214Z", "kind": "fail", "slot_id": "a_flags", "run_id": "a_flags-sprint-1205-0211", "actor": "codex", "detail": {"status": "INFRA_ERROR", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T18:12:28.883242Z", "kind": "claimed", "slot_id": "pc", "run_id": "pc-sprint-1205-0211", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T18:13:35.256000Z", "kind": "fail", "slot_id": "pc", "run_id": "pc-sprint-1205-0211", "actor": "codex", "detail": {"status": "INFRA_ERROR", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T18:14:16.899633Z", "kind": "claimed", "slot_id": "a_flags", "run_id": "a_flags-sprint-1205-0214", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T19:14:19.535588Z", "kind": "precheck", "slot_id": "a_flags", "run_id": "a_flags-sprint-1205-0214", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T19:14:27.539083Z", "kind": "claimed", "slot_id": "pc", "run_id": "pc-sprint-1205-0214", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T20:07:24.683619Z", "kind": "claimed", "slot_id": "logic", "run_id": "logic-sprint-1205-0407", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T20:14:16.287686Z", "kind": "precheck", "slot_id": "logic", "run_id": "logic-sprint-1205-0407", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T20:14:16.836871Z", "kind": "claimed", "slot_id": "shifter", "run_id": "shifter-sprint-1205-0407", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T20:21:07.366136Z", "kind": "precheck", "slot_id": "shifter", "run_id": "shifter-sprint-1205-0407", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T20:21:27.841254Z", "kind": "claimed", "slot_id": "display", "run_id": "display-sprint-1205-0421", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T20:49:20.750537Z", "kind": "precheck", "slot_id": "display", "run_id": "display-sprint-1205-0421", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T20:49:30.437387Z", "kind": "claimed", "slot_id": "ram", "run_id": "ram-sprint-1205-0421", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-04T21:29:22.160164Z", "kind": "precheck", "slot_id": "ram", "run_id": "ram-sprint-1205-0421", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-04T21:29:30.091427Z", "kind": "claimed", "slot_id": "keyboard", "run_id": "keyboard-sprint-1205-0421", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T02:31:38.261765Z", "kind": "precheck", "slot_id": "keyboard", "run_id": "keyboard-sprint-1205-0421", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T04:47:00.400335Z", "kind": "claimed", "slot_id": "pc", "run_id": "pc-sprint-1205-1246", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T05:40:01.440042Z", "kind": "fail", "slot_id": "pc", "run_id": "pc-sprint-1205-1246", "actor": "codex", "detail": {"status": "FAIL", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T06:52:40.631802Z", "kind": "claimed", "slot_id": "pc", "run_id": "pc-sprint-1205-1452", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T07:35:34.921036Z", "kind": "precheck", "slot_id": "pc", "run_id": "pc-sprint-1205-1452", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T07:35:59.302352Z", "kind": "claimed", "slot_id": "keyboard", "run_id": "keyboard-sprint-1205-1452", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T08:06:09.337697Z", "kind": "precheck", "slot_id": "keyboard", "run_id": "keyboard-sprint-1205-1452", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T08:06:34.244983Z", "kind": "claimed", "slot_id": "display", "run_id": "display-sprint-1205-1452", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T09:11:47.676976Z", "kind": "claimed", "slot_id": "display", "run_id": "display-sprint-1205-1711", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T09:40:06.165506Z", "kind": "precheck", "slot_id": "display", "run_id": "display-sprint-1205-1711", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T09:40:27.366656Z", "kind": "claimed", "slot_id": "decoder", "run_id": "decoder-sprint-1205-1711", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T10:20:10.111433Z", "kind": "precheck", "slot_id": "decoder", "run_id": "decoder-sprint-1205-1711", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T10:20:27.722103Z", "kind": "claimed", "slot_id": "board_run", "run_id": "board_run-sprint-1205-1711", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T10:27:34.546720Z", "kind": "precheck", "slot_id": "board_run", "run_id": "board_run-sprint-1205-1711", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T10:27:51.083758Z", "kind": "claimed", "slot_id": "board_phases", "run_id": "board_phases-sprint-1205-1711", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T10:35:40.068062Z", "kind": "precheck", "slot_id": "board_phases", "run_id": "board_phases-sprint-1205-1711", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T10:36:01.779292Z", "kind": "claimed", "slot_id": "board_operand", "run_id": "board_operand-sprint-1205-1711", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T11:21:45.611574Z", "kind": "precheck", "slot_id": "board_operand", "run_id": "board_operand-sprint-1205-1711", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T11:22:06.040140Z", "kind": "claimed", "slot_id": "board_result", "run_id": "board_result-sprint-1205-1711", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T11:22:12.725540Z", "kind": "fail", "slot_id": "board_result", "run_id": "board_result-sprint-1205-1711", "actor": "codex", "detail": {"status": "INFRA_ERROR", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T11:22:15.640568Z", "kind": "claimed", "slot_id": "board_result", "run_id": "board_result-sprint-1205-1922", "actor": "codex", "detail": {"evidence": "server"}}
+{"ts": "2026-12-05T11:58:40.804484Z", "kind": "precheck", "slot_id": "board_result", "run_id": "board_result-sprint-1205-1922", "actor": "codex", "detail": {"status": "PASS", "evidence": "server", "tier": "PRECHECK"}}
+{"ts": "2026-12-05T16:37:08.555596Z", "kind": "program", "slot_id": "machine", "run_id": "machine-mul-live-4", "actor": "claude", "detail": {"program": "mul", "result": 42, "retired": 62, "rt_elapsed": 126976, "evidence": "server"}}
+{"ts": "2026-12-05T16:37:08.558200Z", "kind": "program", "slot_id": "machine", "run_id": "machine-fact-live-1", "actor": "claude", "detail": {"program": "fact", "result": 120, "retired": 189, "rt_elapsed": 387072, "evidence": "server"}}
+{"ts": "2026-12-05T16:47:30.163298Z", "kind": "claimed", "slot_id": "clock", "run_id": "clock-live-20261206-01", "actor": "codex", "detail": {"evidence": "server"}}

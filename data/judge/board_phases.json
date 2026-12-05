@@ -1,0 +1,63 @@
+{
+  "slot_id": "board_phases",
+  "run_id": "board_phases-sprint-1205-1711",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 18,
+  "cases_run": 18,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "F0_OUT": 49,
+    "F1_OUT": 49,
+    "F2_OUT": 49,
+    "F3_OUT": 49,
+    "F4_OUT": 49,
+    "F5_OUT": 49,
+    "F6_OUT": 49,
+    "F7_OUT": 49
+  },
+  "budget_rt": {
+    "F0_OUT": 256,
+    "F1_OUT": 256,
+    "F2_OUT": 256,
+    "F3_OUT": 256,
+    "F4_OUT": 256,
+    "F5_OUT": 256,
+    "F6_OUT": 256,
+    "F7_OUT": 256
+  },
+  "artifact_sha256": "13c097291f50b74a0ba86413f60c573b0bbe692e1bf97186d34b4bb57420fb78",
+  "block_count": 5860,
+  "size": [
+    180,
+    48,
+    240
+  ],
+  "ran_at": "2026-12-05T10:35:39.982101Z",
+  "gates": [
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

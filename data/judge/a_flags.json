@@ -1,0 +1,69 @@
+{
+  "slot_id": "a_flags",
+  "run_id": "a_flags-sprint-1205-0214",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 51,
+  "cases_run": 51,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "A": 120,
+    "Z": 142,
+    "C": 111
+  },
+  "budget_rt": {
+    "A": 2,
+    "Z": 2,
+    "C": 2
+  },
+  "artifact_sha256": "13a29b3db1fb083deac9d6b956f62fd83070fd44e901468020bacd60475e2c26",
+  "block_count": 30304,
+  "size": [
+    180,
+    44,
+    448
+  ],
+  "ran_at": "2026-12-04T19:14:19.490188Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          48
+        ],
+        "actual": [
+          180,
+          44,
+          448
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

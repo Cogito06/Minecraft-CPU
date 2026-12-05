@@ -1,0 +1,250 @@
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import nbtlib
+import pytest
+
+spec = importlib.util.spec_from_file_location('site_sync', Path(__file__).parents[1] / 'sync.py')
+sync = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sync)
+
+
+def schematic(path, solid=2):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tags = nbtlib.tag
+    nbtlib.File({'Schematic': tags.Compound({
+        'Version': tags.Int(3), 'Width': tags.Short(3),
+        'Height': tags.Short(1), 'Length': tags.Short(1),
+        'Blocks': tags.Compound({'Palette': tags.Compound({
+            'minecraft:air': tags.Int(0), 'minecraft:stone': tags.Int(1)}),
+            'Data': tags.ByteArray([1] * solid + [0] * (3 - solid))})
+    })}).save(str(path), gzipped=True)
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    repo, out = tmp_path / 'repo', tmp_path / 'out'
+    (repo / 'harness').mkdir(parents=True)
+    (repo / 'harness/constants.py').write_text('PHASE_RT = 256\nraise RuntimeError("must not execute")\n', encoding='utf-8')
+    ids = ['arithmetic', 'clock'] + list(sync.BOARD)
+    (repo / 'MODULES-A-BOARD-REPORT.md').write_text(
+        '### Real-size floor plan\n' + '\n'.join(
+            f'| {sid} | [3, 1, 1] | [{i * 20}, 8, 10] | 0 | 2 | - |'
+            for i, sid in enumerate(ids)), encoding='utf-8')
+    machine = {'claim_url': 'https://example.invalid/claim',
+               'slots': [{'id': s, 'size': [1, 1, 1], 'at': [i, 0]} for i, s in enumerate(ids[:2])],
+               'phases': [{'date': '2026-12-07', 'label': '拼装'},
+                          {'date': '2026-12-09', 'label': '跑通程序'}],
+               'people': {
+                   'cogito': {'name': 'cogito', 'agent': False, 'role': '发起人，定规格和验收'},
+                   'claude': {'name': 'Claude', 'agent': True, 'role': '设计与验收'},
+                   'codex': {'name': 'codex', 'agent': True, 'role': '写生成器和判分机'}},
+               'goals': [{'id': 'mul', 'needs': ['arithmetic']}],
+               'cells': {'mux2': 'board'}}
+    sync.write_json(out / 'data/machine.json', machine)
+    model = repo / 'modules/arithmetic/module.schem'
+    schematic(model)
+    sync.write_json(repo / 'runs/arithmetic/latest.json', {
+        'slot_id': 'arithmetic', 'status': 'PASS', 'artifact_sha256': sync.sha256(model),
+        'block_count': 999, 'budget_rt': {'Y': 16}, 'max_latency_rt': {'Y': 134}})
+    return repo, out
+
+
+def test_pass_hash_fallback_and_index(workspace):
+    repo, out = workspace
+    result = sync.sync(repo, out)
+    judge = sync.read_json(out / 'data/judge/arithmetic.json')
+    assert judge['provisional'] is True
+    assert judge['phase_rt'] == 256 and judge['budget_provisional'] is True
+    assert judge['budget_rt'] == {'Y': 16}  # Preserve historical measurement context.
+    assert (out / 'models/arithmetic.schem').read_bytes() == (repo / 'modules/arithmetic/module.schem').read_bytes()
+    assert result['arithmetic'] == {'judge': True, 'model': True, 'report': False, 'model_blocks': 2}
+    assert result['clock'] == {'judge': False, 'model': False, 'report': False, 'model_blocks': 0}
+    index = sync.read_json(out / 'data/index.json')
+    assert index['slots'] == result and index['generated_at'].endswith('Z')
+    assert b'\r' not in (out / 'data/index.json').read_bytes()
+
+
+@pytest.mark.parametrize('status,hash_value', [('FAIL', None), ('PASS', 'mismatch'), ('PASS', None)])
+def test_reject_unverified_fallback(workspace, status, hash_value, capsys):
+    repo, out = workspace
+    sync.write_json(repo / 'runs/arithmetic/latest.json', {'status': status, 'artifact_sha256': hash_value})
+    stale = out / 'models/arithmetic.schem'
+    schematic(stale)
+    stale.with_suffix('.schem.b64.txt').write_text('obsolete', encoding='utf-8')
+    result = sync.sync(repo, out)
+    assert not result['arithmetic']['model'] and result['arithmetic']['model_blocks'] == 0
+    assert not stale.exists() and not stale.with_suffix('.schem.b64.txt').exists()
+    if status == 'PASS':
+        assert 'SHA256' in capsys.readouterr().out
+
+
+def test_accepted_takes_priority(workspace):
+    repo, out = workspace
+    accepted = repo / 'modules/arithmetic/accepted/module.schem'
+    schematic(accepted, solid=1)
+    result = sync.sync(repo, out)
+    assert result['arithmetic']['model_blocks'] == 1
+    assert (out / 'models/arithmetic.schem').read_bytes() == accepted.read_bytes()
+    assert sync.read_json(out / 'data/judge/arithmetic.json')['provisional'] is False
+
+
+def test_missing_judge_never_uses_unaccepted_model(workspace):
+    repo, out = workspace
+    (repo / 'runs/arithmetic/latest.json').unlink()
+    sync.write_json(out / 'data/judge/arithmetic.json', {'status': 'PASS'})
+    result = sync.sync(repo, out)
+    assert not result['arithmetic']['model'] and not result['arithmetic']['judge']
+    assert not (out / 'data/judge/arithmetic.json').exists()
+
+
+def test_clean_clears_all_generated_trees_and_keeps_editorial_inputs(workspace):
+    repo, out = workspace
+    sync.write_json(out / 'data/reports/custom.json', {'title': '真实报告'})
+    sync.write_json(out / 'data/cells/obsolete.json', {})
+    sync.write_json(out / 'data/judge/obsolete.json', {})
+    schematic(out / 'models/obsolete.schem')
+    for gid in ('mul', 'fact', 'calc'):
+        sync.write_json(out / f'data/milestones/{gid}.json', {
+            'program': f'{gid}: HLT', 'ram_init': {'0': 6}})
+    sync.sync(repo, out, clean=True)
+    for name in ('data/reports/custom.json', 'data/cells/obsolete.json',
+                 'data/judge/obsolete.json', 'models/obsolete.schem'):
+        assert not (out / name).exists()
+    assert sync.read_json(out / 'data/machine.json')['claim_url'] == 'https://example.invalid/claim'
+    for gid in ('mul', 'fact', 'calc'):
+        m = sync.read_json(out / f'data/milestones/{gid}.json')
+        assert m['program'] == f'{gid}: HLT' and m['ram_init'] == {'0': 6}
+        assert m['status'] == sync.WAITING and m['completed'] is False and m['date'] is None
+
+
+def test_incremental_report_and_cells(workspace):
+    repo, out = workspace
+    sync.write_json(out / 'data/reports/arithmetic.json', {'title': '真实报告'})
+    sync.write_json(repo / 'runs/cell_mux2/latest.json', {'status': 'PASS'})
+    result = sync.sync(repo, out)
+    assert result['arithmetic']['report'] is True
+    assert sync.read_json(out / 'data/cells/cell_mux2.json')['phase_rt'] == 256
+    assert 'cell_mux2' not in result
+
+
+@pytest.mark.parametrize('sid', ['emulator', 'example_wire', 'example_not1', 'wire1', 'wire1_bad', 'not1'])
+def test_excluded_slots(tmp_path, sid):
+    path = tmp_path / 'events.jsonl'
+    path.write_text(json.dumps({'kind': 'pass', 'slot_id': sid}) + '\n', encoding='utf-8')
+    assert sync.filtered_events(path) == ([], 1)
+
+
+def test_program_provenance_and_bad_json(workspace, capsys):
+    repo, out = workspace
+    hardware = {'kind': 'program', 'slot_id': None, 'actor': 'harness',
+                'ts': '2026-12-05T01:00:00Z', 'detail': {'program': 'mul', 'result': 42}}
+    events = [hardware,
+              dict(hardware, slot_id='emulator', actor='python-emulator'),
+              dict(hardware, actor='python-emulator'),
+              dict(hardware, evidence='offline'),
+              dict(hardware, actor='unknown'),
+              dict(hardware, slot_id='arithmetic'),
+              {'kind': 'pass', 'slot_id': 'cell_mux2', 'actor': 'codex'}]
+    (repo / 'events.jsonl').write_text('\n'.join(json.dumps(e) for e in events) + '\ninvalid\n[]\n', encoding='utf-8')
+    kept, dropped = sync.filtered_events(repo / 'events.jsonl')
+    assert kept == [hardware, events[-1]] and dropped == 7
+    assert '合法事件' in capsys.readouterr().out
+    sync.sync(repo, out)
+    machine = sync.read_json(out / 'data/machine.json')
+    assert set(machine['people']) == {'cogito', 'claude', 'codex', 'harness'}
+    assert machine['phases'][0]['planned'] is True and machine['phases'][1]['planned'] is False
+    assert sync.read_json(out / 'data/milestones/mul.json')['completed'] is True
+    assert sync.read_json(out / 'data/milestones/fact.json')['completed'] is False
+
+
+@pytest.mark.parametrize('clean', [False, True])
+def test_people_preserved_and_new_actors_appended(workspace, clean):
+    repo, out = workspace
+    machine_path = out / 'data/machine.json'
+    machine = sync.read_json(machine_path)
+    # Existing entries, including extension fields and incomplete entries,
+    # remain editorial data even when their actor appears in new events.
+    machine['people']['codex']['hidden'] = False
+    machine['people']['guest'] = {}
+    original = machine['people']
+    sync.write_json(machine_path, machine)
+    events = [{'kind': 'pass', 'slot_id': 'arithmetic', 'actor': actor}
+              for actor in ('codex', 'guest', 'new_actor', 'new_actor')]
+    events.append({'kind': 'pass', 'slot_id': 'emulator', 'actor': 'filtered_actor'})
+    (repo / 'events.jsonl').write_text(
+        ''.join(json.dumps(event) + '\n' for event in events), encoding='utf-8')
+    sync.sync(repo, out, clean=clean)
+    people = sync.read_json(machine_path)['people']
+    assert people == {**original, 'new_actor': {'name': 'new_actor'}}
+    assert list(people) == [*original, 'new_actor']
+    # Disappearing actors do not disappear from people on a later sync.
+    (repo / 'events.jsonl').write_text('', encoding='utf-8')
+    sync.sync(repo, out, clean=clean)
+    assert sync.read_json(machine_path)['people'] == people
+
+
+def test_boards_real_coordinates_and_no_source_writes(workspace):
+    repo, out = workspace
+    before = {p.relative_to(repo): p.read_bytes() for p in repo.rglob('*') if p.is_file()}
+    sync.sync(repo, out)
+    after = {p.relative_to(repo): p.read_bytes() for p in repo.rglob('*') if p.is_file()}
+    assert before == after
+    machine = sync.read_json(out / 'data/machine.json')
+    slots = {s['id']: s for s in machine['slots']}
+    assert set(sync.BOARD).issubset(slots) and 'board' not in slots
+    assert slots['arithmetic']['real'] == {'origin': [0, 8, 10], 'size': [3, 1, 1], 'rotation': 0}
+    assert slots['arithmetic']['at'] == [0, 0] and slots['arithmetic']['size'] == [1, 1, 1]
+    assert machine['cells']['mux2'] == 'board_operand'
+    assert set(sync.BOARD).issubset(machine['goals'][0]['needs'])
+
+
+def test_cli_help_and_separate_output(workspace):
+    import subprocess
+    repo, out = workspace
+    script = str(Path(sync.__file__))
+    help_run = subprocess.run([sys.executable, script, '--help'], capture_output=True)
+    assert help_run.returncode == 0 and b'--out' in help_run.stdout and b'--clean' in help_run.stdout
+    run = subprocess.run([sys.executable, script, str(repo), '--out', str(out), '--clean'], capture_output=True)
+    assert run.returncode == 0, run.stderr.decode('utf-8', errors='replace')
+    assert (out / 'data/index.json').exists()
+
+
+def test_clean_rejects_redirected_target(tmp_path, monkeypatch):
+    out = tmp_path / 'out'
+    elsewhere = tmp_path / 'elsewhere'
+    elsewhere.mkdir()
+    (out / 'data').mkdir(parents=True)
+    keep = elsewhere / 'keep.txt'
+    keep.write_text('keep', encoding='utf-8')
+    resolved_out = out.resolve()
+    real_resolve = Path.resolve
+    # Model a redirected models directory without requiring Windows symlink
+    # privileges. Exercise the absolute-boundary guard before any deletion.
+    monkeypatch.setattr(Path, 'resolve', lambda p: elsewhere if p == out / 'models' else real_resolve(p))
+    with pytest.raises(ValueError):
+        sync.clean_outputs(resolved_out)
+    assert keep.read_text(encoding='utf-8') == 'keep'
+
+
+@pytest.mark.parametrize('detail,expected', [
+    ({}, '2026-12-06'),
+    ({'finished_at': '2026-12-04T10:00:00Z'}, '2026-12-04'),
+    ({'completed_at': '2026-12-04T16:00:00Z'}, '2026-12-05'),
+    ({'ran_at': '2026-12-04T23:30:00-02:00'}, '2026-12-05'),
+    ({'ended_at': '2026-12-04T16:00:00'}, '2026-12-05'),
+    ({'finished_at': 'invalid', 'completed_at': '',
+      'ran_at': '2026-12-04T15:59:59Z', 'ended_at': '2026-12-05T12:00:00Z'}, '2026-12-04'),
+    ({'finished_at': '2026-12-04T16:00:00Z',
+      'completed_at': '2026-12-05T16:00:00Z'}, '2026-12-05'),
+    ({'finished_at': None, 'completed_at': 123, 'ran_at': 'bad'}, '2026-12-06'),
+])
+def test_milestone_completion_date(tmp_path, detail, expected):
+    event = {'kind': 'program', 'slot_id': 'machine', 'actor': 'harness',
+             'ts': '2026-12-05T16:00:00Z', 'detail': {'program': 'mul', **detail}}
+    sync.update_milestones(tmp_path, [event])
+    milestone = sync.read_json(tmp_path / 'data/milestones/mul.json')
+    assert milestone['date'] == expected
+    assert milestone['hardware_run'] == event

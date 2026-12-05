@@ -1,0 +1,65 @@
+{
+  "slot_id": "ram",
+  "run_id": "ram-sprint-1205-0421",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 64,
+  "cases_run": 64,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "Q": 77
+  },
+  "budget_rt": {
+    "Q": 16
+  },
+  "artifact_sha256": "8935e43cce9840fd04ad42274e3b0573fe9edcd99ca447d78972d7235db43dbd",
+  "block_count": 285366,
+  "size": [
+    88,
+    68,
+    628
+  ],
+  "ran_at": "2026-12-04T21:29:22.078462Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          132,
+          32,
+          128
+        ],
+        "actual": [
+          88,
+          68,
+          628
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

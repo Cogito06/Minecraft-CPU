@@ -1,0 +1,658 @@
+{
+  "kicker": "COGITO · MINECRAFT-CPU",
+  "title": "一起在 Minecraft 里\n搭一台计算机",
+  "lede": "一人一块零件，拼出一台能跑程序的 8 位小电脑。点机器上任何一块，看它是谁搭的、怎么搭的。",
+  "started": "2026-12-01",
+  "claim_url": "https://shoal.club/cogito/minecraft-cpu",
+  "people": {
+    "codex": {
+      "name": "codex",
+      "agent": true,
+      "role": "写生成器和判分机"
+    },
+    "cogito": {
+      "name": "cogito",
+      "agent": false,
+      "role": "发起人，定规格和验收"
+    },
+    "claude": {
+      "name": "Claude",
+      "agent": true,
+      "role": "设计与验收"
+    }
+  },
+  "phases": [
+    {
+      "date": "2026-12-01",
+      "label": "规划",
+      "note": "第一块红石",
+      "planned": false
+    },
+    {
+      "date": "2026-12-04",
+      "label": "第一批零件",
+      "planned": false
+    },
+    {
+      "date": "2026-12-07",
+      "label": "拼装",
+      "planned": true
+    },
+    {
+      "date": "2026-12-09",
+      "label": "跑通程序",
+      "planned": false
+    }
+  ],
+  "slots": [
+    {
+      "id": "clock",
+      "name": "时钟",
+      "size": [
+        68,
+        32,
+        48
+      ],
+      "at": [
+        0,
+        0
+      ],
+      "blurb": "像节拍器一样，每 51 秒敲一轮 8 下，让所有零件按顺序干活。",
+      "real": {
+        "origin": [
+          1120,
+          8,
+          1900
+        ],
+        "size": [
+          220,
+          100,
+          112
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "pc",
+      "name": "程序计数器",
+      "size": [
+        68,
+        32,
+        48
+      ],
+      "at": [
+        96,
+        0
+      ],
+      "blurb": "记住现在执行到第几条指令，跳转时改成新地址。",
+      "real": {
+        "origin": [
+          800,
+          8,
+          708
+        ],
+        "size": [
+          180,
+          44,
+          472
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "rom",
+      "name": "程序存储",
+      "size": [
+        68,
+        32,
+        128
+      ],
+      "at": [
+        192,
+        0
+      ],
+      "blurb": "放程序的地方，128 条指令。换程序就是换这一块。",
+      "real": {
+        "origin": [
+          800,
+          8,
+          1308
+        ],
+        "size": [
+          132,
+          66,
+          288
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "decoder",
+      "name": "指令译码",
+      "size": [
+        68,
+        32,
+        96
+      ],
+      "at": [
+        288,
+        0
+      ],
+      "blurb": "读懂每条指令，告诉其他零件这一步该干什么。",
+      "real": {
+        "origin": [
+          400,
+          8,
+          600
+        ],
+        "size": [
+          264,
+          13,
+          1124
+        ],
+        "rotation": 180
+      }
+    },
+    {
+      "id": "ram",
+      "name": "RAM",
+      "size": [
+        132,
+        32,
+        128
+      ],
+      "at": [
+        0,
+        160
+      ],
+      "blurb": "64 个格子，每格记一个 0 到 255 的数。",
+      "real": {
+        "origin": [
+          80,
+          8,
+          448
+        ],
+        "size": [
+          88,
+          68,
+          628
+        ],
+        "rotation": 90
+      }
+    },
+    {
+      "id": "arithmetic",
+      "name": "加法器",
+      "size": [
+        68,
+        32,
+        64
+      ],
+      "at": [
+        160,
+        160
+      ],
+      "blurb": "整台机器的算盘：两个数相加或相减。",
+      "real": {
+        "origin": [
+          100,
+          8,
+          1224
+        ],
+        "size": [
+          160,
+          48,
+          176
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "a_flags",
+      "name": "A 寄存器",
+      "size": [
+        68,
+        32,
+        48
+      ],
+      "at": [
+        256,
+        160
+      ],
+      "blurb": "放运算结果的地方，顺便记住结果是不是 0、有没有进位。",
+      "real": {
+        "origin": [
+          100,
+          8,
+          2056
+        ],
+        "size": [
+          180,
+          44,
+          448
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "logic",
+      "name": "逻辑单元",
+      "size": [
+        68,
+        32,
+        48
+      ],
+      "at": [
+        160,
+        256
+      ],
+      "blurb": "按位做“与”和“或”。",
+      "real": {
+        "origin": [
+          100,
+          8,
+          200
+        ],
+        "size": [
+          68,
+          16,
+          114
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "shifter",
+      "name": "移位器",
+      "size": [
+        68,
+        32,
+        48
+      ],
+      "at": [
+        256,
+        256
+      ],
+      "blurb": "把一个数整体往左或往右挪一位。",
+      "real": {
+        "origin": [
+          300,
+          8,
+          200
+        ],
+        "size": [
+          52,
+          19,
+          62
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "keyboard",
+      "name": "键盘",
+      "size": [
+        68,
+        32,
+        48
+      ],
+      "at": [
+        0,
+        320
+      ],
+      "blurb": "16 个按键：0 到 9、加减乘除、计算、清零。",
+      "real": {
+        "origin": [
+          1120,
+          8,
+          600
+        ],
+        "size": [
+          320,
+          10,
+          1026
+        ],
+        "rotation": 180
+      }
+    },
+    {
+      "id": "display",
+      "name": "数码管",
+      "size": [
+        68,
+        32,
+        64
+      ],
+      "at": [
+        352,
+        256
+      ],
+      "blurb": "三位数字屏，外加一个“余”字灯。",
+      "real": {
+        "origin": [
+          800,
+          8,
+          2400
+        ],
+        "size": [
+          180,
+          36,
+          560
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "board_run",
+      "name": "运行控制",
+      "at": [
+        448,
+        0
+      ],
+      "size": [
+        68,
+        32,
+        64
+      ],
+      "blurb": "分发启动和复位信号，控制机器运行。",
+      "real": {
+        "origin": [
+          1120,
+          8,
+          2240
+        ],
+        "size": [
+          180,
+          52,
+          240
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "board_phases",
+      "name": "相位分发",
+      "at": [
+        448,
+        96
+      ],
+      "size": [
+        68,
+        32,
+        64
+      ],
+      "blurb": "把八个相位信号送到各个零件。",
+      "real": {
+        "origin": [
+          800,
+          8,
+          1852
+        ],
+        "size": [
+          180,
+          48,
+          240
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "board_operand",
+      "name": "操作数通路",
+      "at": [
+        448,
+        192
+      ],
+      "size": [
+        68,
+        32,
+        64
+      ],
+      "blurb": "选择内存、立即数或键盘作为运算输入。",
+      "real": {
+        "origin": [
+          100,
+          8,
+          728
+        ],
+        "size": [
+          180,
+          52,
+          368
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "board_result",
+      "name": "结果通路",
+      "at": [
+        448,
+        288
+      ],
+      "size": [
+        68,
+        32,
+        64
+      ],
+      "blurb": "选择加减、逻辑或移位的结果。",
+      "real": {
+        "origin": [
+          100,
+          8,
+          1528
+        ],
+        "size": [
+          180,
+          48,
+          400
+        ],
+        "rotation": 0
+      }
+    }
+  ],
+  "goals": [
+    {
+      "id": "mul",
+      "label": "6×7=42",
+      "needs": [
+        "clock",
+        "pc",
+        "rom",
+        "decoder",
+        "ram",
+        "arithmetic",
+        "a_flags",
+        "board_run",
+        "board_phases",
+        "board_operand",
+        "board_result"
+      ],
+      "name": "6×7",
+      "screen": "42"
+    },
+    {
+      "id": "fact",
+      "label": "5!=120",
+      "needs": [
+        "clock",
+        "pc",
+        "rom",
+        "decoder",
+        "ram",
+        "arithmetic",
+        "a_flags",
+        "board_run",
+        "board_phases",
+        "board_operand",
+        "board_result"
+      ],
+      "name": "5!",
+      "screen": "120"
+    },
+    {
+      "id": "calc",
+      "label": "计算器",
+      "needs": [
+        "clock",
+        "pc",
+        "rom",
+        "decoder",
+        "ram",
+        "arithmetic",
+        "a_flags",
+        "keyboard",
+        "display",
+        "board_run",
+        "board_phases",
+        "board_operand",
+        "board_result"
+      ],
+      "name": "计算器",
+      "screen": "46"
+    }
+  ],
+  "buses": [
+    [
+      "clock",
+      "pc"
+    ],
+    [
+      "pc",
+      "rom"
+    ],
+    [
+      "rom",
+      "decoder"
+    ],
+    [
+      "decoder",
+      "a_flags"
+    ],
+    [
+      "decoder",
+      "arithmetic"
+    ],
+    [
+      "ram",
+      "arithmetic"
+    ],
+    [
+      "arithmetic",
+      "a_flags"
+    ],
+    [
+      "a_flags",
+      "ram"
+    ],
+    [
+      "logic",
+      "a_flags"
+    ],
+    [
+      "shifter",
+      "a_flags"
+    ],
+    [
+      "keyboard",
+      "ram"
+    ],
+    [
+      "a_flags",
+      "display"
+    ]
+  ],
+  "cells": {
+    "full_adder": "arithmetic",
+    "adder8": "arithmetic",
+    "d_latch": "a_flags",
+    "latch8": "a_flags",
+    "mux2": "board_operand",
+    "mux2x8": "board_operand"
+  },
+  "real_source": "MODULES-A-BOARD-REPORT.md#real-size-floor-plan",
+  "real_offset": [
+    0,
+    0,
+    0
+  ],
+  "site": {
+    "text": {
+      "name": "Minecraft CPU",
+      "description": "一人一块零件，在 Minecraft 里拼出一台能跑程序的 8 位小电脑。",
+      "breadcrumb": "在 MC 里搭一台计算机",
+      "positionHeading": "它在整台 CPU 里的位置",
+      "dataDescription": "判分机对每块零件最近一次的测试结果。rt 是红石刻，1 rt = 0.1 秒。",
+      "scaleLabel": "0 — 64 格",
+      "blockLabel": "方块数",
+      "blockUnit": "方块",
+      "timeUnit": "rt",
+      "phaseLabel": "相位",
+      "latency": "实测 {value} {unit} / {phaseLabel} {phase} {unit}",
+      "timeInWorld": "游戏里跑了这么久",
+      "displayReadout": "数码管",
+      "accumulatorReadout": "A 寄存器",
+      "pcReadout": "PC",
+      "zeroFlag": "Z 结果为 0",
+      "carryFlag": "C 进位",
+      "memoryReadout": "RAM",
+      "pendingGoal": "还没在整机上跑通",
+      "pendingLede": "还没在整机上跑通。可以先在模拟器里回放程序，看每一步怎样运算。",
+      "readyGoal": "零件齐了，可以跑了",
+      "timelineHint": "拖动看这台机器一天天长出来",
+      "replayTitle": "模拟器回放 · 看程序怎样运算",
+      "claim": "认领一块零件 →",
+      "claimPart": "认领这一块 →",
+      "claimWaiting": "等你来认领 →",
+      "claimDescription": "零件是一个 {size} 的盒子，端口位置都是定好的。认领页里有完整的规格和测试方法。",
+      "unmeasuredDescription": "这块零件还没有实测记录。零件是一个 {size} 的盒子，端口位置都是定好的。",
+      "partBox": "盒子",
+      "boardName": "底板",
+      "noReport": "这块零件的进展报告还在写。",
+      "techSummary": "技术细节（测试数据、延迟、占地）",
+      "downloadModel": "下载这块零件（.schem）",
+      "programsHeading": "整机跑过的程序",
+      "dataHeading": "机器数据",
+      "latencyHeading": "实测延迟 / 相位",
+      "fitLayout": "槽位视图",
+      "realLayout": "整机实景",
+      "modelAria": "整台机器的立体模型，可拖动旋转",
+      "layoutAria": "机器布局",
+      "pickerAria": "查看零件",
+      "pickerPrompt": "查看零件…",
+      "loading": "正在把零件搬上来…",
+      "loadingBase": "底板就位，正在搬入零件…",
+      "loadingParts": "零件已搬入 {completed} / {total}",
+      "durationMinutes": "分钟",
+      "durationHours": "小时",
+      "approximately": "约",
+      "peopleCount": "{count} 人",
+      "agentCount": "{count} 个 agent",
+      "partsWorking": "零件一起工作"
+    },
+    "programNames": {
+      "mul": "6×7",
+      "fact": "5!",
+      "calc": "计算器"
+    },
+    "programGoals": {
+      "mul": "mul",
+      "fact": "fact",
+      "calc": "calc"
+    },
+    "offlineSlots": [
+      "clock"
+    ],
+    "machineEventSlots": [
+      "machine",
+      "board",
+      "cpu",
+      "whole_machine"
+    ],
+    "display": {
+      "phaseTicks": 256,
+      "ticksPerMinute": 600,
+      "goalDigits": 3
+    }
+  }
+}

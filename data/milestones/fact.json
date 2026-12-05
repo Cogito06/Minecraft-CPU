@@ -1,0 +1,46 @@
+{
+  "goal": "fact",
+  "title": "用同一套零件计算 5!",
+  "authors": [],
+  "date": "2026-12-06",
+  "lede": "这段程序通过嵌套循环计算 1×2×3×4×5，目标结果是 120。可以在下方回放程序。",
+  "program": "      LDI 1\n      STA 1        ; 结果 = 1\n      LDI 5\n      STA 0        ; n = 5\nouter: LDA 0\n      JZ  done     ; n 到 0 就结束\n      STA 2        ; 内层计数 = n\n      LDI 0\n      STA 3        ; 临时和 = 0\ninner: LDA 2\n      JZ  next\n      ADI 255\n      STA 2\n      LDA 3\n      ADD 1\n      STA 3        ; 临时和 += 结果\n      JMP inner\nnext: LDA 3\n      STA 1        ; 结果 = 结果 × n\n      LDA 0\n      ADI 255\n      STA 0        ; n 减 1\n      JMP outer\ndone: LDA 1\n      HLT",
+  "ram_init": {},
+  "watch": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "watch_names": {
+    "0": "n",
+    "1": "结果",
+    "2": "内层计数",
+    "3": "临时和"
+  },
+  "readout": "A",
+  "why": [
+    "换一段程序，就能让同一套运算和存储零件处理另一种计算。"
+  ],
+  "how": [
+    "外层从 5 数到 1，内层用重复加法实现乘法。",
+    "回放中可以观察计数器、临时和与结果的变化。"
+  ],
+  "next": "下一站是计算器：装上键盘和数码管，在游戏里按键输入算式。",
+  "status": "已在整机上跑通",
+  "completed": true,
+  "hardware_run": {
+    "ts": "2026-12-05T16:37:08.558200Z",
+    "kind": "program",
+    "slot_id": "machine",
+    "run_id": "machine-fact-live-1",
+    "actor": "claude",
+    "detail": {
+      "program": "fact",
+      "result": 120,
+      "retired": 189,
+      "rt_elapsed": 387072,
+      "evidence": "server"
+    }
+  }
+}

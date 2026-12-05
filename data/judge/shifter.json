@@ -1,0 +1,67 @@
+{
+  "slot_id": "shifter",
+  "run_id": "shifter-sprint-1205-0407",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 64,
+  "cases_run": 64,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "Y": 17,
+    "C": 11
+  },
+  "budget_rt": {
+    "Y": 2,
+    "C": 2
+  },
+  "artifact_sha256": "a0c4d36243d3f6be7f0ca375e790bce32ba36c736be459dc0f023f6df9c849a2",
+  "block_count": 2434,
+  "size": [
+    52,
+    19,
+    62
+  ],
+  "ran_at": "2026-12-04T20:21:07.321317Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          48
+        ],
+        "actual": [
+          52,
+          19,
+          62
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

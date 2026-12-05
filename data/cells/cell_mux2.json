@@ -1,0 +1,49 @@
+{
+  "slot_id": "cell_mux2",
+  "run_id": "2026-12-04T141746374912",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 8,
+  "cases_run": 8,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "Y": 8
+  },
+  "budget_rt": {
+    "Y": 4
+  },
+  "artifact_sha256": "d4119d2e3e7ac40c67a60c71614fe4b9ee317beaaeb03b272a38be5461b264f6",
+  "block_count": 169,
+  "size": [
+    15,
+    9,
+    20
+  ],
+  "ran_at": "2026-12-04T14:18:44.262188Z",
+  "gates": [
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "phase_rt": 256,
+  "budget_provisional": true,
+  "provisional": false
+}

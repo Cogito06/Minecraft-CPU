@@ -1,0 +1,99 @@
+{
+  "slot_id": "decoder",
+  "run_id": "decoder-sprint-1205-1711",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 64,
+  "cases_run": 64,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "IMM": 176,
+    "ADDR": 173,
+    "B_SEL": 242,
+    "SUB": 205,
+    "OR_SEL": 206,
+    "RIGHT": 206,
+    "R_SEL": 243,
+    "A_WE": 182,
+    "C_WE": 185,
+    "RAM_WE": 163,
+    "OUT_WE": 186,
+    "ACK": 174,
+    "TAKE": 180,
+    "ADVANCE": 188,
+    "TARGET": 175,
+    "OUT_INDEX": 171,
+    "HALTED": 144,
+    "FAULT": 157
+  },
+  "budget_rt": {
+    "IMM": 8,
+    "ADDR": 8,
+    "B_SEL": 8,
+    "SUB": 8,
+    "OR_SEL": 8,
+    "RIGHT": 8,
+    "R_SEL": 8,
+    "A_WE": 8,
+    "C_WE": 8,
+    "RAM_WE": 8,
+    "OUT_WE": 8,
+    "ACK": 8,
+    "TAKE": 8,
+    "ADVANCE": 8,
+    "TARGET": 8,
+    "OUT_INDEX": 8,
+    "HALTED": 8,
+    "FAULT": 8
+  },
+  "artifact_sha256": "94635ef13e4a3dfea3a6a13266536602f0744b1743da860f46ed599870e626c9",
+  "block_count": 121400,
+  "size": [
+    264,
+    13,
+    1124
+  ],
+  "ran_at": "2026-12-05T10:20:10.023081Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          96
+        ],
+        "actual": [
+          264,
+          13,
+          1124
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

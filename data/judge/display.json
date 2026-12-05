@@ -1,0 +1,71 @@
+{
+  "slot_id": "display",
+  "run_id": "display-sprint-1205-1711",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 59,
+  "cases_run": 59,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "SEG": 97,
+    "SEG1": 89,
+    "SEG2": 93,
+    "REM": 83
+  },
+  "budget_rt": {
+    "SEG": 16,
+    "SEG1": 16,
+    "SEG2": 16,
+    "REM": 16
+  },
+  "artifact_sha256": "18f91acec5e15b8f6146627f0c13155072025f99d168f98a1fde9a6b9ef6ecbd",
+  "block_count": 60016,
+  "size": [
+    180,
+    36,
+    560
+  ],
+  "ran_at": "2026-12-05T09:40:06.121940Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          64
+        ],
+        "actual": [
+          180,
+          36,
+          560
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

@@ -1,0 +1,95 @@
+{
+  "slots": {
+    "clock": {
+      "judge": false,
+      "model": false,
+      "report": false,
+      "model_blocks": 0
+    },
+    "pc": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 29830
+    },
+    "rom": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 86488
+    },
+    "decoder": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 121400
+    },
+    "ram": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 285366
+    },
+    "arithmetic": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 14845
+    },
+    "a_flags": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 30304
+    },
+    "logic": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 5178
+    },
+    "shifter": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 2434
+    },
+    "keyboard": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 64701
+    },
+    "display": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 60016
+    },
+    "board_run": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 3816
+    },
+    "board_phases": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 5860
+    },
+    "board_operand": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 35644
+    },
+    "board_result": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 35149
+    }
+  },
+  "generated_at": "2026-12-05T16:58:18.535423Z"
+}

@@ -1,0 +1,65 @@
+{
+  "slot_id": "rom",
+  "run_id": "rom-sprint-1205-0048",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 64,
+  "cases_run": 64,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "WORD": 48
+  },
+  "budget_rt": {
+    "WORD": 16
+  },
+  "artifact_sha256": "1809ff8faa1c37671de38adbd3ab3689a18e92176ef74bfb7316b14748b282c7",
+  "block_count": 86488,
+  "size": [
+    132,
+    66,
+    288
+  ],
+  "ran_at": "2026-12-04T18:06:13.847889Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          128
+        ],
+        "actual": [
+          132,
+          66,
+          288
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

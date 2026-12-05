@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft CPU</title>
+<meta name="description" content="一人一块零件，在 Minecraft 里拼出一台能跑程序的 8 位小电脑。">
+<link rel="stylesheet" href="app/style.css">
+<link rel="icon" href="data:,">
+<script src="vendor/pako_inflate.min.js"></script>
+<script type="module" src="app/metadata.js"></script>
+</head>
+<body>
+<main class="stage" id="stage">
+  <div class="canvas-box" id="canvasBox">
+    <canvas class="gl" id="gl" data-site-aria="modelAria" aria-label="整台机器的立体模型，可拖动旋转"></canvas>
+    <div class="labels" id="labels"></div>
+    <svg class="leaders" id="leaders"></svg>
+    <div data-site-text="loading" class="loading" id="loading">正在把零件搬上来…</div>
+  </div>
+  <div class="overlay">
+    <header class="head">
+      <p class="kicker" id="kicker"></p>
+      <h1 id="title"></h1>
+      <p class="lede" id="lede"></p>
+      <div class="meta" id="meta"></div>
+      <nav class="layout-switch" data-site-aria="layoutAria" aria-label="机器布局"><a data-site-text="fitLayout" href="?layout=fit" data-layout="fit">槽位视图</a><a data-site-text="realLayout" href="?layout=real" data-layout="real">整机实景</a><select id="partPicker" data-site-aria="pickerAria" aria-label="查看零件"><option data-site-text="pickerPrompt" value="">查看零件…</option></select></nav>
+    </header>
+    <div class="goals-wrap">
+      <div class="goals" id="goals"></div>
+      <a data-site-text="claim" class="cta" id="cta" href="#">认领一块零件 →</a>
+    </div>
+    <div id="pinned"></div>
+    <div class="cards-flow" id="cardsFlow"></div>
+    <div class="datarow"><button data-site-text="dataHeading" class="datalink" id="dataBtn">机器数据</button></div>
+    <section class="timeline" id="timeline" aria-label="时间轴">
+      <div class="tl-top"><span id="tlStart"></span><span data-site-text="timelineHint" class="hint" id="tlHint">拖动看这台机器一天天长出来</span><span class="tl-right"><span class="tl-legend" id="legend"></span><button class="play" id="play">▶ 回放</button></span></div>
+      <div class="tl-track" id="track">
+        <div class="tl-stacks" id="dots"></div>
+        <div class="tl-rail" id="rail"></div>
+        <div class="tl-head" id="knob" role="slider" tabindex="0" aria-label="时间"><i></i></div>
+      </div>
+      <div class="tl-days" id="days"></div>
+      <div class="tl-phases" id="phases"></div>
+    </section>
+  </div>
+  <aside class="drawer" id="drawer" aria-hidden="true"><button class="x" id="drawerX" aria-label="关闭">×</button><div class="in" id="drawerIn"></div></aside>
+</main>
+<div class="sheet" id="sheet"><div class="panel"><button class="x" id="sheetX" aria-label="关闭">×</button><div id="sheetIn"></div></div></div>
+<script type="module" src="app/machine.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+{
+  "slot_id": "pc",
+  "run_id": "pc-sprint-1205-1452",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 50,
+  "cases_run": 50,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "Q": 97
+  },
+  "budget_rt": {
+    "Q": 2
+  },
+  "artifact_sha256": "d4e35f82faabc3bc1ea42ea3ff5267f8fcf17bb9d615431976160ba936c20b33",
+  "block_count": 29830,
+  "size": [
+    180,
+    44,
+    472
+  ],
+  "ran_at": "2026-12-05T07:35:34.871932Z",
+  "gates": [
+    {
+      "name": "profile_box",
+      "status": "PROVISIONAL",
+      "detail": {
+        "v02": [
+          68,
+          32,
+          48
+        ],
+        "actual": [
+          180,
+          44,
+          472
+        ]
+      }
+    },
+    {
+      "name": "function",
+      "status": "PASS"
+    },
+    {
+      "name": "latency",
+      "status": "MEASURED"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": true,
+  "phase_rt": 256,
+  "budget_provisional": true
+}
