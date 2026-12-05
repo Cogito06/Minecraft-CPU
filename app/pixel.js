@@ -26,13 +26,18 @@ function frame(g, light, dark) {
 
 const T = {};
 export const tex = {
+  grass() { if (T.grass) return T.grass; const c = canvas(), g = c.getContext('2d'); noise(g, ['#5f9e34','#6dad3c','#518a2b','#7cba45'], 71); return (T.grass = c); },
+  dirt() { if (T.dirt) return T.dirt; const c = canvas(), g = c.getContext('2d'); noise(g, ['#7d5232','#8f6140','#6a4428','#9c6c45'], 73); return (T.dirt = c); },
+  grassSide() { if (T.grassSide) return T.grassSide; const c = canvas(), g = c.getContext('2d'); g.drawImage(this.dirt(), 0, 0);
+    const r = rng(79); for (let x = 0; x < N; x++) { const d = 3 + Math.floor(r() * 3); for (let y = 0; y < d; y++) { g.fillStyle = pick(r, ['#5f9e34','#6dad3c','#518a2b']); g.fillRect(x, y, 1, 1); } }
+    return (T.grassSide = c); },
   stone() { if (T.stone) return T.stone; const c = canvas(), g = c.getContext('2d'); noise(g, ['#7d7d7d', '#747474', '#868686', '#6a6a6a', '#8f8f8f'], 3, [0.34, 0.24, 0.22, 0.1, 0.1]); return (T.stone = c); },
   smooth() { if (T.smooth) return T.smooth; const c = canvas(), g = c.getContext('2d'); noise(g, ['#9e9e9e', '#a6a6a6', '#979797'], 5, [0.6, 0.25, 0.15]); frame(g, '#b8b8b8', '#6e6e6e'); return (T.smooth = c); },
   wool() { if (T.wool) return T.wool; const c = canvas(), g = c.getContext('2d'); noise(g, ['#e9ecec', '#dfe3e3', '#f4f6f6', '#d4d8d8'], 7, [0.4, 0.3, 0.2, 0.1]);
     g.fillStyle = 'rgba(0,0,0,.06)'; for (let i = 0; i < N; i += 2) g.fillRect((i * 3) % N, i, 2, 1); return (T.wool = c); },
   glass() { if (T.glass) return T.glass; const c = canvas(), g = c.getContext('2d'); g.fillStyle = 'rgba(200,235,245,.12)'; g.fillRect(0, 0, N, N);
-    g.fillStyle = '#dbf1f7'; g.fillRect(0, 0, N, 1); g.fillRect(0, 0, 1, N); g.fillStyle = '#a9cfd9'; g.fillRect(0, N - 1, N, 1); g.fillRect(N - 1, 0, 1, N);
-    g.fillStyle = 'rgba(255,255,255,.75)'; [[3, 4], [4, 3], [5, 2], [10, 12], [11, 11]].forEach(([x, y]) => g.fillRect(x, y, 1, 1)); return (T.glass = c); },
+    g.fillStyle = 'rgba(190,210,214,.35)'; g.fillRect(0, 0, N, 1); g.fillRect(0, 0, 1, N); g.fillStyle = 'rgba(151,177,181,.25)'; g.fillRect(0, N - 1, N, 1); g.fillRect(N - 1, 0, 1, N);
+    return (T.glass = c); },
   redstoneBlock() { if (T.rb) return T.rb; const c = canvas(), g = c.getContext('2d'); noise(g, ['#a8170a', '#c3240f', '#8e1006', '#e03a1d', '#721005'], 11, [0.32, 0.28, 0.18, 0.12, 0.1]);
     frame(g, '#e8522e', '#5c0c04'); g.fillStyle = '#ff7a52'; [[4, 4], [11, 6], [7, 10], [3, 12], [12, 12]].forEach(([x, y]) => g.fillRect(x, y, 1, 1)); return (T.rb = c); },
   lamp(on) { const k = on ? 'lampOn' : 'lampOff'; if (T[k]) return T[k]; const c = canvas(), g = c.getContext('2d');
@@ -52,8 +57,8 @@ export const tex = {
     dust(g, powered, 'line', 29); return (T[k] = c); },
   dust(powered) { const k = 'd' + powered; if (T[k]) return T[k]; const c = canvas(), g = c.getContext('2d'); dust(g, powered, 'cross', 31); return (T[k] = c); },
   repeater() { if (T.rep) return T.rep; const c = canvas(), g = c.getContext('2d'); g.drawImage(tex.smooth(), 0, 0);
-    g.fillStyle = '#5a0f08'; g.fillRect(7, 2, 2, 12); g.fillStyle = '#c8200c'; g.fillRect(7, 3, 2, 10);
-    for (const y of [3, 10]) { g.fillStyle = '#4a3220'; g.fillRect(6, y, 4, 3); g.fillStyle = '#ff3b1f'; g.fillRect(7, y, 2, 2); }
+    g.fillStyle = '#5a0f08'; g.fillRect(7, 2, 2, 12); g.fillStyle = '#c8643a'; g.fillRect(7, 3, 2, 10);
+    for (const y of [3, 10]) { g.fillStyle = '#4a3220'; g.fillRect(6, y, 4, 3); g.fillStyle = '#f5874f'; g.fillRect(7, y, 2, 2); }
     return (T.rep = c); },
   torch(lit = true) { const k = 'torch' + lit; if (T[k]) return T[k]; const c = canvas(), g = c.getContext('2d');
     g.fillStyle = '#9a6c3e'; g.fillRect(7, 6, 2, 10); g.fillStyle = '#c99a5e'; g.fillRect(7, 6, 1, 10);
@@ -64,8 +69,8 @@ export const tex = {
 
 function dust(g, powered, shape, seed) {
   const r = rng(seed);
-  const pal = powered ? ['#ff2e12', '#e01800', '#ff5a3a', '#c81200'] : ['#6a0a02', '#560600', '#7c1006', '#430400'];
-  const speck = powered ? '#ffb08a' : '#8a1a0c';
+  const pal = powered ? ['#f0864e', '#d86a3a', '#f8a06a', '#c45a32'] : ['#8a7f7c', '#7a706e', '#968a85', '#6c6462'];
+  const speck = powered ? '#ffd0a8' : '#8a6458';
   const put = (x, y) => { g.fillStyle = pick(r, pal); g.fillRect(x, y, 1, 1); };
   for (let x = 0; x < N; x++) for (let y = 6; y < 10; y++) if (y > 6 && y < 9 || r() < 0.7) put(x, y);
   if (shape === 'cross') for (let y = 0; y < N; y++) for (let x = 6; x < 10; x++) if (x > 6 && x < 9 || r() < 0.7) put(x, y);

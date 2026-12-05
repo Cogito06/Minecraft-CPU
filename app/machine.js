@@ -1,4 +1,6 @@
-import { THREE, loadSchem, buildModule, buildGhost, fitModuleToBox, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow } from './voxel.js';
+import { motion, slotColors, slateTexture, signalLight, beacons } from './night.js';
+import { makeIsland, islandUnit, islandDepth } from './world.js';
+import { THREE, loadSchem, buildModule, buildGhost, fitModuleToBox, capSlotHeights, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
 import { silhouetteFrame, placeLabel } from './layout.js';
@@ -7,15 +9,39 @@ try { await document.fonts.load('12px Pixel'); } catch { /* fall back to system 
 
 const $ = (id) => document.getElementById(id);
 const isNarrow = () => window.matchMedia('(max-width: 860px)').matches;
-const night = () => {
-  const t = document.documentElement.dataset.theme;
-  return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-};
+const night = () => true;
 
 let data;
 try { data = await D.loadAll(); } catch (e) { $('loading').textContent = '数据没有加载出来，请稍后刷新。'; throw e; }
 const M = data.machine;
 document.querySelector(`[data-layout="${data.realLayout ? 'real' : 'fit'}"]`)?.setAttribute('aria-current', 'page');
+// Slot diagram: pack the parts into balanced columns so the board is a full,
+// even rectangle. Wide parts span several columns at the top. Presentation only.
+if (!data.realLayout) {
+  const g = 8, ws = M.slots.map(s => s.size[0]);
+  const cw = ws.slice().sort((a, b) => ws.filter(v => v === b).length - ws.filter(v => v === a).length)[0];
+  const span = s => Math.max(1, Math.round((s.size[0] + g) / (cw + g)));
+  let best = null;
+  for (let k = 3; k <= 8; k++) {
+    const h = Array(k).fill(0), at = {};
+    let c = 0;
+    for (const s of M.slots.filter(s => span(s) > 1).sort((a, b) => b.size[2] - a.size[2])) {
+      const n = Math.min(k, span(s)); if (c + n > k) c = 0;
+      const top = Math.max(...h.slice(c, c + n));
+      at[s.id] = [c * (cw + g) + (n * cw + (n - 1) * g - s.size[0]) / 2, top];
+      for (let i = c; i < c + n; i++) h[i] = top + s.size[2] + g;
+      c += n;
+    }
+    for (const s of M.slots.filter(s => span(s) === 1).sort((a, b) => b.size[2] - a.size[2])) {
+      const i = h.indexOf(Math.min(...h));
+      at[s.id] = [i * (cw + g) + (cw - s.size[0]) / 2, h[i]]; h[i] += s.size[2] + g;
+    }
+    const H = Math.max(...h) - g, W = k * (cw + g) - g;
+    const score = (H - Math.min(...h) + g) + Math.abs(W / H - 1.45) * 120;
+    if (!best || score < best.score) best = { score, at };
+  }
+  for (const s of M.slots) s.at = best.at[s.id];
+}
 const slotById = Object.fromEntries(M.slots.map((s) => [s.id, s]));
 $('partPicker').insertAdjacentHTML('beforeend', M.slots.map(s => `<option value="${D.esc(s.id)}">${D.esc(s.name)}</option>`).join(''));
 $('partPicker').addEventListener('change', e => { if (e.target.value) openDrawer(e.target.value); e.target.value = ''; });
@@ -36,7 +62,7 @@ D.applyPageMetadata('index');
 /* ---------- 3D ---------- */
 const canvas = $('gl');
 const box = $('canvasBox');
-const stage = makeStage(canvas, { bloom: false });
+const stage = makeStage(canvas);
 const renderer = stage.renderer;
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = false;
@@ -45,7 +71,7 @@ if (night()) stage.setSky('#16294a', '#0a1424'); else stage.setSky('#a3d2f3', '#
 const cam = makeIsoCamera(1);
 stage.setCamera(cam);
 const controls = new OrbitControls(cam, canvas);
-controls.enableDamping = true;
+controls.enableDamping = !motion.matches;
 controls.dampingFactor = 0.08;
 controls.minZoom = 0.6; controls.maxZoom = 8;
 controls.maxPolarAngle = Math.PI * 0.47;
@@ -57,44 +83,38 @@ for (const s of M.slots) {
   minX = Math.min(minX, s.at[0]); minZ = Math.min(minZ, s.at[1]);
   maxX = Math.max(maxX, s.at[0] + s.size[0]); maxZ = Math.max(maxZ, s.at[1] + s.size[2]);
 }
-const PAD = data.realLayout ? 128 : 12;
+const PAD = data.realLayout ? 2 : 7;
 const BW = maxX - minX + PAD * 2, BD = maxZ - minZ + PAD * 2;
+// Cut the real-layout platform to the convex outline of its actual slot pads.
+// Schematic coordinates and rotations stay intact; empty rectangular corners go.
+const footprintPoints = M.slots.flatMap(s => [s.at[0]-4,s.at[0]+s.size[0]+4].flatMap(x =>
+  [s.at[1]-4,s.at[1]+s.size[2]+4].map(z => ({x,z})))).sort((a,b) => a.x-b.x || a.z-b.z);
+const cross = (a,b,c) => (b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+function hullHalf(points) {
+  const out=[]; for (const p of points) { while(out.length>1 && cross(out.at(-2),out.at(-1),p)<=0) out.pop(); out.push(p); }
+  out.pop(); return out;
+}
+const platformHull=[...hullHalf(footprintPoints),...hullHalf([...footprintPoints].reverse())];
+
 addLights(scene, night());
 const NIGHT = night();
-const PADH = data.realLayout ? 8 : 2; // readable plate edge at either overview scale
-{
-  // the board is a field of separate square tiles, 8 blocks each, on a dark base
-  const T = Math.max(8, Math.ceil(Math.max(BW, BD) / 96)), GAP = T * 0.0875;
-  const x0 = minX - PAD, z0 = minZ - PAD;
-  const nx = Math.ceil(BW / T), nz = Math.ceil(BD / T);
-  const tc = document.createElement('canvas'); tc.width = tc.height = 64;
-  const g = tc.getContext('2d');
-  g.fillStyle = NIGHT ? '#263140' : '#dfe5ec'; g.fillRect(0, 0, 64, 64);
-  g.fillStyle = NIGHT ? 'rgba(120,200,255,.16)' : 'rgba(40,70,110,.13)';
-  for (let i = 8; i < 64; i += 8) { g.fillRect(i, 0, 1, 64); g.fillRect(0, i, 64, 1); }
-  g.fillStyle = NIGHT ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.9)'; g.fillRect(0, 0, 64, 2); g.fillRect(0, 0, 2, 64);
-  g.fillStyle = NIGHT ? 'rgba(0,0,0,.35)' : 'rgba(30,50,80,.12)'; g.fillRect(0, 62, 64, 2); g.fillRect(62, 0, 2, 64);
-  const ttex = new THREE.CanvasTexture(tc); ttex.colorSpace = THREE.SRGBColorSpace; ttex.anisotropy = 8;
-  const tside = new THREE.MeshStandardMaterial({ color: NIGHT ? 0x18202b : 0xaeb9c6, roughness: 0.6 });
-  const ttop = new THREE.MeshStandardMaterial({ map: ttex, roughness: 0.7, metalness: NIGHT ? 0.2 : 0.0 });
-  const tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(T - GAP, 1.6, T - GAP), [tside, tside, ttop, tside, tside, tside], nx * nz);
-  const m4 = new THREE.Matrix4(); let i = 0;
-  for (let ix = 0; ix < nx; ix++) for (let iz = 0; iz < nz; iz++) {
-    m4.makeTranslation(x0 + ix * T + T / 2, -0.8, z0 + iz * T + T / 2); tiles.setMatrixAt(i++, m4);
+const PADH = data.realLayout ? 10 : 4; // readable plate edge at either overview scale
+// The board is a night-time floating island. In the real layout each part
+// gets its own island, joined by narrow bridges that carry the buses.
+const medianSide = (() => { const v = M.slots.map(s => Math.min(s.size[0], s.size[2])).sort((a, b) => a - b); return v[v.length >> 1]; })();
+const UNIT = data.realLayout ? Math.max(8, medianSide / 7) : islandUnit(BW, BD);
+if (data.realLayout) {
+  const m = UNIT * 1.2, bw = UNIT * 1.6;
+  const rects = M.slots.map(s => ({ x: s.at[0] - m, z: s.at[1] - m, w: s.size[0] + m * 2, d: s.size[2] + m * 2 }));
+  for (const [a, b] of M.buses || []) {
+    const A = slotById[a], B = slotById[b]; if (!A || !B) continue;
+    const ax = A.at[0] + A.size[0] / 2, az = A.at[1] + A.size[2] / 2, bx = B.at[0] + B.size[0] / 2, bz = B.at[1] + B.size[2] / 2;
+    rects.push({ x: Math.min(ax, bx) - bw / 2, z: az - bw / 2, w: Math.abs(bx - ax) + bw, d: bw });
+    rects.push({ x: bx - bw / 2, z: Math.min(az, bz) - bw / 2, w: bw, d: Math.abs(bz - az) + bw });
   }
-  tiles.receiveShadow = true;
-  scene.add(tiles);
-  // base the tiles sit in
-  const base = new THREE.Mesh(new THREE.BoxGeometry(nx * T + 4, 3, nz * T + 4), new THREE.MeshStandardMaterial({ color: NIGHT ? 0x0e141c : 0x7d8a9b, roughness: 0.5, metalness: 0.3 }));
-  base.position.set(x0 + nx * T / 2, -2.6, z0 + nz * T / 2); base.receiveShadow = true;
-  scene.add(base);
-  if (NIGHT) {
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x0b1a24, emissive: 0x52c8ff, emissiveIntensity: 1.4 });
-    const W = nx * T + 4, Dd = nz * T + 4, cx = x0 + nx * T / 2, cz = z0 + nz * T / 2;
-    for (const [w, d, x, z] of [[W, 0.5, cx, cz - Dd / 2], [W, 0.5, cx, cz + Dd / 2], [0.5, Dd, cx - W / 2, cz], [0.5, Dd, cx + W / 2, cz]]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), rimMat); m.position.set(x, -1.1, z); scene.add(m);
-    }
-  }
+  makeIsland(scene, rects, { unit: UNIT, torchEvery: UNIT * 14, bridgeMax: bw + 1 });
+} else {
+  makeIsland(scene, [{ x: minX - PAD, z: minZ - PAD, w: BW, d: BD }], { unit: UNIT, torchEvery: 72 });
 }
 
 // a label printed flat on the board, along the front edge of each part
@@ -113,14 +133,14 @@ function boardLabel(s) {
   const w = s.size[0] + 4, h = w * 160 / 1024;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
   m.rotation.x = -Math.PI / 2;
-  m.position.set(s.at[0] - 2 + w / 2, 0.06, s.at[1] + s.size[2] + 2.5 + h / 2);
+  m.position.set(s.at[0] - 2 + w / 2, PADH + 0.06, s.at[1] + s.size[2] - h / 2);
   scene.add(m);
 }
 M.slots.forEach(boardLabel);
 
 // Technical ink is one board-sized decal: ticks, numbered footprints and routing.
 // Keep this separate from the pixel materials so zoomed-in blocks stay sharp.
-{
+if (!data.realLayout) {
   const c = document.createElement('canvas');
   const density = Math.min(4, (data.realLayout ? 3072 : 2048) / Math.max(BW, BD));
   c.width = Math.ceil(BW * density); c.height = Math.ceil(BD * density);
@@ -168,17 +188,17 @@ M.slots.forEach(boardLabel);
       const bx = B.at[0] + B.size[0] / 2, bz = B.at[1] + B.size[2] / 2;
       g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, az); g.lineTo(bx, bz);
       g.strokeStyle = 'rgba(173,45,25,.22)'; g.lineWidth = 15; g.stroke();
-      g.strokeStyle = NIGHT ? '#ed794e' : '#b5432c'; g.lineWidth = 5; g.stroke();
+      g.strokeStyle = NIGHT ? '#f0a070' : '#b5432c'; g.lineWidth = 5; g.stroke();
       g.strokeStyle = 'rgba(255,179,111,.85)'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = '#d5613a'; g.fillRect(bx - 5, az - 5, 10, 10);
     }
-    const x = minX + 24, z = maxZ + 82;
+    const x = minX + 24, z = maxZ + 6;
     g.strokeStyle = g.fillStyle = NIGHT ? '#dbedf6' : '#20394e';
     g.lineWidth = 4;
     g.beginPath(); g.moveTo(x, z); g.lineTo(x + 64, z);
     for (const dx of [0, 32, 64]) { g.moveTo(x + dx, z - 8); g.lineTo(x + dx, z + 8); }
     g.stroke();
-    g.font = '96px Pixel, monospace'; g.fillText(D.text('scaleLabel'), x + 84, z + 28);
+    g.font = '24px Pixel, monospace'; g.fillText(D.text('scaleLabel'), x + 84, z + 8);
   }
   const texture = new THREE.CanvasTexture(c); texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -191,40 +211,42 @@ M.slots.forEach(boardLabel);
 
 // buses (drawn until a real board.schem exists)
 const busMeshes = [];
-const wireOn = new THREE.MeshStandardMaterial({ color: 0xd0301f, emissive: 0xff2a10, emissiveIntensity: 0.9, roughness: 0.5 });
-const wireOff = new THREE.MeshStandardMaterial({ color: NIGHT ? 0x3b4a5c : 0x8d9aab, roughness: 0.7 });
+const wireOn = new THREE.MeshStandardMaterial({ color: 0xd9703f, emissive: 0xff7a3a, emissiveIntensity: 0.6, roughness: 0.5 });
+const wireOff = new THREE.MeshStandardMaterial({ color: 0x5e4438, roughness: 0.9 });
 const insideSlot = (x, z) => M.slots.some((s) => x >= s.at[0] - 3 && x < s.at[0] + s.size[0] + 3 && z >= s.at[1] - 3 && z < s.at[1] + s.size[2] + 3);
 function addBus([a, b]) {
   // Real-scale routing is printed on the board in a single texture below.
-  if (data.realLayout) return;
+  // Both views share bounded signal geometry.
   const A = slotById[a], B = slotById[b]; if (!A || !B) return;
   const ca = [A.at[0] + A.size[0] / 2, A.at[1] + A.size[2] / 2];
   const cb = [B.at[0] + B.size[0] / 2, B.at[1] + B.size[2] / 2];
   const cells = [];
-  const strands = [-1, 1];
+  const unit = data.realLayout ? 8 : 1;
+  const strands = [-unit, unit];
   const sx = Math.sign(cb[0] - ca[0]) || 1, sz = Math.sign(cb[1] - ca[1]) || 1;
   for (const o of strands) {
-    for (let x = ca[0]; x !== cb[0] + sx && Math.abs(x - ca[0]) <= Math.abs(cb[0] - ca[0]); x += sx) cells.push([x, ca[1] + o]);
-    for (let z = ca[1]; z !== cb[1] + sz && Math.abs(z - ca[1]) <= Math.abs(cb[1] - ca[1]); z += sz) cells.push([cb[0] + o, z]);
+    for (let x = ca[0]; x !== cb[0] + sx && Math.abs(x - ca[0]) <= Math.abs(cb[0] - ca[0]); x += sx * unit) cells.push([x, ca[1] + o]);
+    for (let z = ca[1]; z !== cb[1] + sz && Math.abs(z - ca[1]) <= Math.abs(cb[1] - ca[1]); z += sz * unit) cells.push([cb[0] + o, z]);
   }
   const keep = cells.filter(([x, z]) => !insideSlot(x, z));
   if (!keep.length) return;
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 0.12, 0.5), wireOff, keep.length);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(unit, unit * 0.16, unit * 0.6), wireOff, keep.length);
   const m4 = new THREE.Matrix4();
   keep.forEach(([x, z], i) => { m4.makeTranslation(x + 0.5, 0.07, z + 0.5); mesh.setMatrixAt(i, m4); });
   mesh.userData.ends = [a, b];
+  mesh.userData.unit = unit;
   mesh.receiveShadow = true;
   // the middle strands, in order, for travelling signal pulses
   const path = [];
-  for (let x = ca[0]; Math.abs(x - ca[0]) <= Math.abs(cb[0] - ca[0]); x += sx) path.push([x, ca[1] - 1]);
-  for (let z = ca[1]; Math.abs(z - ca[1]) <= Math.abs(cb[1] - ca[1]); z += sz) path.push([cb[0] - 1, z]);
+  for (let x = ca[0]; Math.abs(x - ca[0]) <= Math.abs(cb[0] - ca[0]); x += sx * unit) path.push([x, ca[1] - 1]);
+  for (let z = ca[1]; Math.abs(z - ca[1]) <= Math.abs(cb[1] - ca[1]); z += sz * unit) path.push([cb[0] - 1, z]);
   mesh.userData.path = path.filter(([x, z]) => !insideSlot(x, z));
   scene.add(mesh); busMeshes.push(mesh);
 }
 (M.buses || []).forEach(addBus);
 const PULSES = 3;
 const pulseMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.5, 1.4),
-  new THREE.MeshStandardMaterial({ color: 0xffb08a, emissive: 0xff5a2a, emissiveIntensity: 4 }), Math.max(1, (M.buses || []).length * PULSES));
+  new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff9a50, emissiveIntensity: 2.2 }), Math.max(1, (M.buses || []).length * PULSES));
 pulseMesh.count = 0;
 scene.add(pulseMesh);
 function movePulses(time) {
@@ -233,8 +255,9 @@ function movePulses(time) {
     if (m.material !== wireOn || !m.visible) continue;
     const p = m.userData.path; if (p.length < 4) continue;
     for (let k = 0; k < PULSES; k++) {
-      const i = Math.floor(time * 0.03 + k * p.length / PULSES) % p.length;
-      m4.makeTranslation(p[i][0] + 0.5, 0.3, p[i][1] + 0.5);
+      const i = Math.floor(Math.floor(time / 480) * Math.max(1,p.length/24) + k * p.length / PULSES) % p.length;
+      m4.makeScale(m.userData.unit, m.userData.unit, m.userData.unit);
+      m4.setPosition(p[i][0] + 0.5, 0.5, p[i][1] + 0.5);
       pulseMesh.setMatrixAt(n++, m4);
     }
   }
@@ -250,10 +273,11 @@ const padMats = {
   baseSide: new THREE.MeshStandardMaterial({ color: NIGHT ? 0x141e2b : 0x78899c, roughness: 0.8 }),
   builtTop: new THREE.MeshStandardMaterial({ color: 0x303e4c, roughness: 0.75, metalness: 0.15 }),
   builtSide: new THREE.MeshStandardMaterial({ color: 0x101823, roughness: 0.8 }),
-  edgeOpen: new THREE.LineBasicMaterial({ color: NIGHT ? 0x6a8099 : 0xb9c4d0, transparent: true, opacity: 0.9 }),
+  edgeOpen: new THREE.LineBasicMaterial({ color: NIGHT ? 0xa8cbe4 : 0xb9c4d0, transparent: true, opacity: 0.8 }),
 };
-const EDGE = { integrated: 0x3ccf78, pass: 0x3ccf78, precheck: 0xf2b630, claimed: 0xf2b630, open: NIGHT ? 0x6a8099 : 0xb9c4d0 };
-M.slots.forEach((s) => {
+const EDGE = { integrated: 0x68d9d5, pass: 0x68d9d5, precheck: 0xf2b630, claimed: 0xf2b630, open: NIGHT ? 0x6a8099 : 0xb9c4d0 };
+M.slots.forEach((s, index) => {
+  const slotTop = new THREE.MeshStandardMaterial({ color: slotColors[index % slotColors.length], roughness: 0.9, emissive: slotColors[index % slotColors.length], emissiveIntensity: 0.13 });
   const spread = data.realLayout ? 44 : 16;
   const contact = makeContactShadow(s.size[0] + spread * 2, s.size[2] + spread * 2, NIGHT ? 0.78 : 0.66);
   // Key light comes from -X / +Z: the soft skirt falls toward +X / -Z.
@@ -279,8 +303,9 @@ M.slots.forEach((s) => {
   root.add(hit); hitboxes.push(hit);
   scene.add(root);
   const top = model ? model.userData.maxY - model.userData.minY + 1 : 16;
-  slotObjs[s.id] = { root, ghostOpen, ghostBuild, model, pad, edge, modelContact: null, top: Math.max(top, 16) + PADH, status: null, grow: 1 };
+  slotObjs[s.id] = { root, ghostOpen, ghostBuild, model, pad, slotTop, edge, modelContact: null, top: Math.max(top, 16) + PADH, status: null, grow: 1 };
 });
+beacons(scene, M.slots.flatMap(s => [0.2,0.5,0.8].map(t => [s.at[0]+s.size[0]*t, PADH+1.1, s.at[1]+s.size[2]+1])), data.realLayout ? 5 : 2);
 $('loading').textContent = D.text('loadingBase');
 
 /* ---------- labels ---------- */
@@ -312,10 +337,10 @@ function applyState(animate = true) {
     }
     if (o.modelContact) o.modelContact.visible = !!o.model?.visible;
     const side = padMats.builtSide;
-    const top = o.model?.visible ? padMats.builtTop : padMats.base;
+    const top = o.slotTop;
     const wall = o.model?.visible ? side : padMats.baseSide;
     o.pad.material = [wall, wall, top, wall, wall, wall];
-    if (animate && isSolid && !wasSolid && o.status !== null) o.grow = 0.02;
+    if (animate && !motion.matches && isSolid && !wasSolid && o.status !== null) o.grow = 0.02;
     o.status = stt;
     o.edge.material.color.setHex(EDGE[stt] ?? EDGE.open);
     const pill = labels[s.id];
@@ -325,7 +350,7 @@ function applyState(animate = true) {
   }
   for (const m of busMeshes) {
     const [a, b] = m.userData.ends;
-    m.material = state.slots[a].status === 'integrated' && state.slots[b].status === 'integrated' ? wireOn : wireOff;
+    m.material = state.goals.some(g => g.done && g.needs.includes(a) && g.needs.includes(b)) || (state.slots[a].status === 'integrated' && state.slots[b].status === 'integrated') ? wireOn : wireOff;
   }
   renderGoals();
   renderStories();
@@ -427,7 +452,11 @@ function layoutStories() {
 
 /* ---------- timeline ---------- */
 const span = Math.max(NOW - T0, 1);
-const pct = (t) => Math.min(100, Math.max(0, (t - T0) / span * 100));
+const firstEvent = Math.min(NOW, data.events[0]?.t ?? T0);
+const foldAt = Math.max(T0, firstEvent - 3600e3);
+const folded = foldAt - T0 > 864e5;
+const pct = t => Math.min(100, Math.max(0, folded ? (t < foldAt ? (t-T0)/(foldAt-T0)*10 : 10+(t-foldAt)/Math.max(1,NOW-foldAt)*90) : (t-T0)/span*100));
+const timeAt = p => folded ? (p < 0.1 ? T0+p/0.1*(foldAt-T0) : foldAt+(p-0.1)/0.9*(NOW-foldAt)) : T0+p*span;
 $('tlStart').textContent = `${D.fmtDate(T0)}${M.phases?.[0]?.note ? ' · ' + M.phases[0].note : ''}`;
 $('phases').innerHTML = (M.phases || []).map((p) => `<span class="${p.planned ? 'planned' : ''}" title="${D.esc(p.date)}${p.planned ? ' · 计划' : ''}">${D.esc(p.label)}${p.planned ? '<em class="phase-plan"> · 计划</em>' : ''}</span>`).join('');
 // inventory-style block icons, one material per kind of event
@@ -449,11 +478,11 @@ const CELL = 3 * 3600e3;
 const nCells = Math.max(8, Math.ceil(span / CELL));
 $('rail').innerHTML = Array.from({ length: nCells }, (_, i) => {
   const t = T0 + i * CELL; const d = new Date(t);
-  return `<i data-t="${t}" class="${i && d.getHours() < 3 ? 'day' : ''}"></i>`;
+  return `<i style="flex:${pct(Math.min(NOW,t+CELL))-pct(t)}" data-t="${t}" class="${i && d.getHours() < 3 ? 'day' : ''}"></i>`;
 }).join('');
 {
   const days = [];
-  for (let t = T0, k = 0; t <= NOW; t += 864e5, k++) { const d = new Date(t); days.push(`<span class="${k % 2 ? 'odd' : ''}" style="left:${pct(t)}%">${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}</span>`); }
+  for (let t = T0, k = 0; t <= NOW; t += 864e5, k++) { const d = new Date(t); if (folded && t > T0 && t < foldAt) continue; days.push(`<span class="${k % 2 ? 'odd' : ''}" style="left:${pct(t)}%">${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}</span>`); }
   $('days').innerHTML = days.join('');
 }
 function layoutTimeline() {
@@ -469,7 +498,7 @@ function layoutTimeline() {
     const what = isProg ? `${D.programName(e.detail?.program) || ''} 在整机上跑通了` : `${slotById[e.slot_id]?.name || (D.site().machineEventSlots.includes(e.slot_id) ? D.esc(D.text('boardName')) : '')}${e.cell ? ` 的小零件 ${D.esc(e.cell)}` : ''} · ${({ precheck: '预检通过', pass: '测试通过', fail: '没过，再改', integrated: '装进整机' })[e.kind] || e.kind}`;
     const tip = `${D.fmtDate(e.t, true)} · ${isProg ? '' : p.name + ' · '}${what}`;
     const x = (column + 0.5) / columns * 100;
-    return `<button class="tl-cube ${e.kind}" data-t="${e.t}" style="left:${x}%;bottom:${k * 13}px;z-index:${10 - k}" title="${D.esc(tip)}${events.length > 3 ? ` · 这一时段共 ${events.length} 条记录` : ''}" aria-label="${D.esc(tip)}">${cube(e.kind)}${events.length > 3 && level === 2 ? `<b class="tl-count">${events.length}</b>` : ''}</button>`;
+    return `<button class="tl-cube ${e.kind}" data-t="${e.t}" style="left:${x}%;bottom:${k * 9}px;z-index:${10 - k}" title="${D.esc(tip)}${events.length > 3 ? ` · 这一时段共 ${events.length} 条记录` : ''}" aria-label="${D.esc(tip)}">${cube(e.kind)}${events.length > 3 && level === 2 ? `<b class="tl-count">${events.length}</b>` : ''}</button>`;
   })).join('');
   $('dots').querySelectorAll('.tl-cube').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); setT(+b.dataset.t); }));
 }
@@ -484,7 +513,7 @@ function renderTimeline() {
 function setT(t, animate = true) { T = Math.min(NOW, Math.max(T0, t)); applyState(animate); }
 {
   const track = $('track');
-  const toT = (ev) => { const r = track.getBoundingClientRect(); return T0 + (ev.clientX - r.left) / r.width * span; };
+  const toT = (ev) => { const r = track.getBoundingClientRect(); return timeAt(Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))); };
   let drag = false;
   track.addEventListener('pointerdown', (ev) => { if (ev.target.closest('.tl-cube')) return; drag = true; track.setPointerCapture(ev.pointerId); stopPlay(); setT(toT(ev)); });
   track.addEventListener('pointermove', (ev) => { if (drag) setT(toT(ev)); });
@@ -502,7 +531,7 @@ $('play').addEventListener('click', () => {
   $('play').textContent = '❚❚ 暂停';
   const step = (now) => {
     const k = Math.min(1, (now - start) / dur);
-    setT(T0 + span * k);
+    setT(timeAt(k));
     if (k < 1) playing = requestAnimationFrame(step); else stopPlay();
   };
   setT(T0, false);
@@ -644,7 +673,9 @@ function resize() {
   const addEnvelope = (x0, x1, y0, y1, z0, z1) => {
     for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) points.push(project(new THREE.Vector3(x,y,z), cam, box));
   };
-  addEnvelope(bounds.min.x-4, bounds.max.x+4, -4.1, 0, bounds.min.z-4, bounds.max.z+4);
+  if (data.realLayout) {
+    for (const p of platformHull) for (const y of [-UNIT,0]) points.push(project(new THREE.Vector3(p.x,y,p.z),cam,box));
+  } else addEnvelope(bounds.min.x-4, bounds.max.x+4, -UNIT * 1.5, 0, bounds.min.z-4, bounds.max.z+4);
   for (const s of M.slots) {
     const o = slotObjs[s.id];
     addEnvelope(s.at[0]-2, s.at[0]+s.size[0]+2, 0, PADH, s.at[1]-2, s.at[1]+s.size[2]+2);
@@ -676,11 +707,13 @@ document.querySelectorAll('.head, .goals-wrap, .timeline').forEach(el => overlay
 const tmp = new THREE.Vector3();
 function tick(now = 0) {
   controls.update();
-  movePulses(now);
+  movePulses(motion.matches ? 0 : now);
+  signalLight(scene, now);
   // Leave room for card shadows in both fit and real layouts.
   const placed = overlayRects(18);
   for (const s of [...M.slots].sort((a,b) => (b.id === selected) - (a.id === selected))) {
     const o = slotObjs[s.id];
+    if (motion.matches && o.grow < 1) { o.grow = 1; o.root.scale.y = 1; }
     if (o.grow < 1) { o.grow = Math.min(1, o.grow + 0.05); o.root.scale.y = 0.15 + 0.85 * (1 - Math.pow(1 - o.grow, 3)); }
     const pill = labels[s.id];
     tmp.set(s.at[0] + s.size[0] / 2, o.top + 6, s.at[1] + s.size[2] / 2);
@@ -726,8 +759,8 @@ async function loadModels() {
   for (const s of queue) {
     try {
       const sch = await loadSchem(`models/${s.id}.schem`);
-      const model = buildModule(sch, { opaque: true });
-      const scale = data.realLayout ? 1 : fitModuleToBox(model, s.size);
+      const model = buildModule(sch, { opaque: true, displayPower: true });
+      if (!data.realLayout) fitModuleToBox(model, s.size);
       if (data.realLayout) {
         const angle = -(s.real?.rotation || 0) * Math.PI / 180;
         model.rotation.y = angle;
@@ -737,13 +770,17 @@ async function loadModels() {
       }
       const o = slotObjs[s.id];
       o.model = model; o.root.add(model);
+      if (!data.realLayout) {
+        window.__slotHeights = capSlotHeights(M.slots.filter(s => slotObjs[s.id].model).map(s => ({ id: s.id, model: slotObjs[s.id].model })));
+        for (const row of window.__slotHeights) slotObjs[row.id].top = row.finalHeight + PADH;
+      }
       model.updateMatrix();
       const footprint = model.userData.occupiedBounds.clone().applyMatrix4(model.matrix);
       const span = footprint.getSize(new THREE.Vector3()), center = footprint.getCenter(new THREE.Vector3());
       o.modelContact = makeContactShadow(span.x * 1.2 + 4, span.z * 1.2 + 4, 0.62);
       o.modelContact.position.set(s.at[0] + center.x, PADH + 0.025, s.at[1] + center.z);
       scene.add(o.modelContact);
-      o.top = (model.userData.maxY-(data.realLayout ? 0 : model.userData.minY)+1)*scale + PADH + s.elevation;
+      o.top = footprint.max.y + PADH + s.elevation;
       applyState(false);
       window.__machineFirstModel ||= s.id;
       completed++;
@@ -752,6 +789,7 @@ async function loadModels() {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
   $('loading').remove();
+  if (!data.realLayout) console.table(window.__slotHeights);
   resize();
   window.__machineAllModels = performance.now();
 }

@@ -82,11 +82,15 @@ export async function loadSchem(url) {
 // Each block kind gets a small procedural texture: bevelled edges, fine noise, and
 // a pattern that says what it is (lamp grid, redstone dots, glass frame).
 const PAL = {
-  stone: '#9aa1a9', wool: '#eceff2', glass: '#bfe6f5', rblock: '#cf2b1d',
-  lampOff: '#5b4636', lampOn: '#ffcf4d', wire: '#b8231a', wireOff: '#6e231c',
-  rep: '#a9aeb4', torchOn: '#ff4a2e', torchOff: '#6a2a20',
+  stone: '#9aa1a9', wool: '#eceff2', glass: '#bfe6f5', rblock: '#c25a3c',
+  lampOff: '#5b4636', lampOn: '#ffcf4d', wire: '#f58a52', wireOff: '#8a7f7c',
+  rep: '#a9aeb4', torchOn: '#f5874f', torchOff: '#6a2a20',
 };
-const EMIT = { rblock: ['#ff3b22', 0.9], wire: ['#ff2a14', 0.55], torchOn: ['#ff5a2a', 3.2], lampOn: ['#ffd36a', 3.0] };
+const WOOL_COLORS = { white: '#f0eee5', orange: '#ed8624', magenta: '#c346b5', light_blue: '#4cb6dc', yellow: '#e9c132', lime: '#75bd35', pink: '#ed8ca7', gray: '#555963', light_gray: '#adb0aa', cyan: '#239aab', purple: '#8452b4', blue: '#426cce', brown: '#855237', green: '#568832', red: '#c83d31', black: '#303039' };
+const TINTS = Object.fromEntries(Object.entries(WOOL_COLORS).map(([k,v]) => [k,new THREE.Color(v)]));
+const WHITE = new THREE.Color('#ffffff');
+const blockTint = b => TINTS[b.name.replace(/_(wool|concrete|terracotta)$/, '')] || WHITE;
+const EMIT = { rblock: ['#e8703f', 0.6], wire: ['#ffa35c', 1.7], wireOff: ['#6a5a55', 0.1], torchOn: ['#ffa35c', 2.4], lampOn: ['#ffd36a', 2.0] };
 
 function kindOf(b) {
   const n = b.name;
@@ -109,7 +113,7 @@ const TEX = {};
 function texture(kind, emissive = false) {
   const key = kind + (emissive ? ':e' : '');
   if (TEX[key]) return TEX[key];
-  const src = {
+  let src = {
     stone: px.stone(), wool: px.wool(), glass: px.glass(), rblock: px.redstoneBlock(),
     lampOff: px.lamp(false), lampOn: px.lamp(true), wire: px.dust(true), wireOff: px.dust(false),
     rep: px.repeater(), torchOn: px.redstoneBlock(), torchOff: px.stone(),
@@ -121,6 +125,7 @@ function texture(kind, emissive = false) {
     ctx.strokeStyle = 'rgba(9,16,25,.38)'; ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, 15, 15);
   }
+  if (emissive && kind === 'rep') { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 16, 16); ctx.fillStyle = '#ff8a4a'; ctx.fillRect(7, 3, 2, 2); ctx.fillRect(7, 10, 2, 2); }
   const t = new THREE.CanvasTexture(face);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
@@ -131,7 +136,7 @@ function texture(kind, emissive = false) {
 
 const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  slab: new THREE.BoxGeometry(0.96, 0.1, 0.96).translate(0, -0.45, 0),
+  slab: new THREE.BoxGeometry(1, 0.12, 1).translate(0, -0.42, 0),
   rep: new THREE.BoxGeometry(0.98, 0.2, 0.98).translate(0, -0.4, 0),
   torch: new THREE.BoxGeometry(0.2, 0.62, 0.2).translate(0, -0.19, 0),
 };
@@ -151,30 +156,27 @@ for (const geo of Object.values(GEO)) {
 function mat(kind) {
   if (MAT[kind]) return MAT[kind];
   const o = { map: texture(kind), vertexColors: true, roughness: kind === 'glass' ? 0.1 : kind === 'stone' ? 0.85 : 0.6, metalness: kind === 'rep' || kind === 'stone' ? 0.15 : 0.02 };
-  if (kind === 'glass') Object.assign(o, { transparent: true, opacity: 0.9, depthWrite: false });
-  if (kind === 'wire' || kind === 'wireOff') o.alphaTest = 0.5;
+  if (kind === 'glass') Object.assign(o, { transparent: true, opacity: 0.12, depthWrite: false });
+  if (kind === 'wire' || kind === 'wireOff') o.alphaTest = 0.2;
+  if (kind === 'rep') Object.assign(o, { emissive: new THREE.Color('#ff7a3a'), emissiveMap: texture('rep', true), emissiveIntensity: 0.8 });
   if (EMIT[kind]) Object.assign(o, { emissive: new THREE.Color('#ffffff'), emissiveMap: texture(kind, true), emissiveIntensity: EMIT[kind][1] });
   return (MAT[kind] = new THREE.MeshStandardMaterial(o));
 }
-const GEO_OF = { wire: 'slab', rep: 'rep', torchOn: 'torch', torchOff: 'torch' };
+const GEO_OF = { wire: 'slab', wireOff: 'slab', rep: 'rep', torchOn: 'torch', torchOff: 'torch' };
 // Circuit components win over backing blocks inside a coarse LOD cell.
 const LOD_PRIORITY = { stone: 0, wool: 1, glass: 2, rep: 4, lampOff: 5, wireOff: 6, wire: 7, rblock: 8, torchOff: 9, torchOn: 10, lampOn: 11 };
 const LOD_MAT = {};
 function lodMat(kind) {
   if (!LOD_MAT[kind]) {
     const m = mat(kind).clone();
-    m.color.set({ stone: '#89939f', wool: '#bec5ce', rep: '#727d8b' }[kind] || PAL[kind]);
-    if (EMIT[kind]) {
-      m.emissive.set(PAL[kind]);
-      m.emissiveIntensity = kind === 'torchOn' || kind === 'lampOn' ? 0.65 : 0.25;
-    }
+    m.color.set({ stone: '#d5d2cc' }[kind] || '#ffffff');
     LOD_MAT[kind] = m;
   }
   return LOD_MAT[kind];
 }
 
 // Build a group for one module. `lit` is a Set of "x,y,z" keys forced on (demo lamps).
-export function buildModule(schem, { lit, maxInstances = 24000, opaque = false } = {}) {
+export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, displayPower = false } = {}) {
   // The overview is drawn at a few pixels per circuit. Aggregate occupied cells,
   // keeping their real positions and overall proportions, then remove interiors.
   let step = 1, visible = schem.blocks;
@@ -195,28 +197,45 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false }
   visible = visible.filter(b => !(hasBlock(b.x+step,b.y,b.z) && hasBlock(b.x-step,b.y,b.z)
     && hasBlock(b.x,b.y+step,b.z) && hasBlock(b.x,b.y-step,b.z)
     && hasBlock(b.x,b.y,b.z+step) && hasBlock(b.x,b.y,b.z-step)));
+  const dense = displayPower && schem.blocks.length / Math.max(1, new Set(schem.blocks.map(b => b.x * 4096 + b.z)).size) > 6;
   const groups = {};
   for (const b of visible) {
     let k = kindOf(b);
     if (lit && lit.has(`${b.x},${b.y},${b.z}`)) k = k.startsWith('lamp') ? 'lampOn' : k;
+    // Exported schematics hold resting states; a built part is shown running:
+    // lamps on and diagonal bands of its dust carrying signal.
+    if (displayPower && k === 'lampOff') k = 'lampOn';
+    if (displayPower && k === 'wireOff') {
+      if (dense) {
+        // memory arrays: one small light per bit, set bits sparse and scattered
+        const P = 6 * step, C = 2 * step, cx = Math.floor(b.x / P), cz = Math.floor(b.z / P);
+        if (b.x % P < C && b.z % P < C && (cx * 7 + cz * 13) % 4 === 0) k = 'wire';
+      } else {
+        // logic: a few short live runs, not stripes across the whole part
+        const S = 8 * step, px = Math.floor(b.x / S), pz = Math.floor(b.z / S);
+        if ((px * 5 + pz * 11) % 6 === 0) k = 'wire';
+      }
+    }
     (groups[k] ||= []).push(b);
   }
   const g = new THREE.Group();
   const m4 = new THREE.Matrix4();
   const aoColor = new THREE.Color();
   for (const [k, list] of Object.entries(groups)) {
-    // At coarse LOD, give a circuit cell its full volume so a wire does not
-    // collapse into a subpixel sliver against the light backing plate.
+    // Keep circuit cells thin at every LOD: dense RAM must not become red cubes.
     let material = step > 1 ? lodMat(k) : mat(k);
-    if (opaque) {
+    if (opaque && !['glass', 'wire', 'wireOff', 'rep', 'torchOn', 'torchOff'].includes(k)) {
       material = material.clone();
       material.transparent = false; material.opacity = 1; material.depthWrite = true;
       material.roughness = 0.8; material.metalness = 0;
       // Keep lit faces distinct from shaded sides under the overview lights.
-      material.color.set({ stone: '#a7b3c2', wool: '#d4dce5', rep: '#c4cfdb', glass: '#87b1c9' }[k] || '#ffffff');
-      if (EMIT[k]) material.emissiveIntensity = k === 'torchOn' || k === 'lampOn' ? 0.55 : 0.15;
+      material.color.set({ stone: '#dad6cf', wool: '#ffffff', rep: '#ffffff', glass: '#d7e6df' }[k] || '#ffffff');
+      if (EMIT[k]) {
+        material.color.set(PAL[k]); material.emissive.set(EMIT[k][0]);
+        material.emissiveIntensity = EMIT[k][1];
+      }
     }
-    const mesh = new THREE.InstancedMesh(GEO[step > 1 ? 'box' : GEO_OF[k] || 'box'], material, list.length);
+    const mesh = new THREE.InstancedMesh(GEO[GEO_OF[k] || 'box'], material, list.length);
     list.forEach((b, i) => {
       const sx = Math.min(step, schem.w-b.x), sy = Math.min(step, schem.h-b.y), sz = Math.min(step, schem.d-b.z);
       m4.makeScale(sx, sy, sz); m4.setPosition(b.x+sx/2, b.y+sy/2, b.z+sz/2); mesh.setMatrixAt(i, m4);
@@ -225,10 +244,11 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false }
       const sides = Number(hasBlock(b.x+step,b.y,b.z)) + Number(hasBlock(b.x-step,b.y,b.z))
         + Number(hasBlock(b.x,b.y,b.z+step)) + Number(hasBlock(b.x,b.y,b.z-step));
       const ao = 1 - (covered ? 0.22 : 0) - sides * 0.055;
-      mesh.setColorAt(i, aoColor.setRGB(ao, ao, ao));
+      aoColor.copy(k === 'wool' ? blockTint(b) : WHITE).multiplyScalar(ao);
+      mesh.setColorAt(i, aoColor);
     });
     mesh.userData.kind = k;
-    mesh.userData.opaque = opaque;
+    mesh.userData.opaque = opaque && k !== 'glass';
     mesh.castShadow = k !== 'glass' && k !== 'wire';
     mesh.receiveShadow = true;
     g.add(mesh);
@@ -244,6 +264,8 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false }
   // Coarse cells can extend below the lowest source block. Fit the rendered
   // geometry too, so the lowest layer never disappears inside the slot pad.
   g.userData.occupiedBounds = new THREE.Box3().setFromObject(g);
+  // Blocks per occupied column: dense memory arrays read as solid walls when stretched.
+  { const cols = new Set(schem.blocks.map(b => b.x * 4096 + b.z)); g.userData.columnDepth = schem.blocks.length / Math.max(1, cols.size); }
   g.userData.minY = isFinite(minY) ? minY : 0;
   g.userData.maxY = maxY;
   addLampHalos(g, groups.lampOn || [], step);
@@ -251,7 +273,7 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false }
 }
 
 // One bounded draw call per lit module; no offscreen render targets or bloom.
-function addLampHalos(group, lamps, step) {
+export function addLampHalos(group, lamps, step) {
   if (!lamps.length) return;
   const points = [], stride = Math.max(1, Math.ceil(lamps.length / 24));
   for (let i = 0; i < lamps.length; i += stride) {
@@ -338,15 +360,36 @@ export function buildGhost(size, tone = 'open') {
 export function fitModuleToBox(model, size) {
   const occupied = model.userData.occupiedBounds;
   const dims = occupied.getSize(new THREE.Vector3());
-  const normal = Math.min(size[0]/dims.x, size[1]/dims.y, size[2]/dims.z);
-  const turned = Math.min(size[0]/dims.z, size[1]/dims.y, size[2]/dims.x);
-  model.rotation.y = turned > normal ? Math.PI / 2 : 0;
-  const scale = Math.max(normal, turned);
-  model.scale.setScalar(scale);
+  // The slot view is a diagram: fill its footprint and exaggerate circuit height.
+  const turned = Math.abs(Math.log((size[0]/size[2]) / (dims.z/dims.x))) < Math.abs(Math.log((size[0]/size[2]) / (dims.x/dims.z)));
+  model.rotation.y = turned ? Math.PI / 2 : 0;
   const fitted = occupied.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(model.rotation.y));
   const fitSize = fitted.getSize(new THREE.Vector3());
-  model.position.set((size[0]-fitSize.x*scale)/2-fitted.min.x*scale, -fitted.min.y*scale, (size[2]-fitSize.z*scale)/2-fitted.min.z*scale);
+  const sx = size[0] / fitSize.x, sz = size[2] / fitSize.z;
+  const scale = Math.min(sx, sz);
+  const sy = Math.min(Math.min(size[0],size[2]) * 0.6 / fitSize.y, scale * 2.6);
+  model.scale.set(turned ? sz : sx, sy, turned ? sx : sz);
+  model.position.set(-fitted.min.x*sx, -fitted.min.y*sy, -fitted.min.z*sz);
+  model.userData.slotFit = { height: fitSize.y * sy, scaleY: sy, positionY: model.position.y };
   return scale;
+}
+
+// Compare actual fitted geometry, rather than schematic boxes or slot heights.
+// Retain the original fit so progressively loaded models never compound scaling.
+export function capSlotHeights(entries) {
+  if (!entries.length) return [];
+  const heights = entries.map(({ model }) => model.userData.slotFit.height).sort((a,b) => a-b);
+  const mid = Math.floor(heights.length / 2);
+  const median = heights.length % 2 ? heights[mid] : (heights[mid-1] + heights[mid]) / 2;
+  const cap = median * 1.5;
+  return entries.map(({ id, model }) => {
+    const fit = model.userData.slotFit, ratio = Math.min(1, cap / fit.height) * Math.min(1, 4 / (model.userData.columnDepth || 1));
+    model.scale.y = fit.scaleY * ratio;
+    model.position.y = fit.positionY * ratio;
+    model.updateMatrix();
+    const actual = model.userData.occupiedBounds.clone().applyMatrix4(model.matrix);
+    return { id, exaggeratedHeight: fit.height, cap, finalHeight: actual.max.y - actual.min.y, verticalRatio: ratio };
+  });
 }
 
 export function setGroupOpacity(g, o) {
@@ -383,9 +426,28 @@ export function frame(cam, controls, box, aspect, margin = 1.15, offset = [0, 0]
   if (controls) { controls.target.copy(c); controls.update(); }
 }
 
+export function frameProjected(cam, controls, box, aspect, direction = [1,0.95,1], fill = 0.86) {
+  frame(cam, controls, box, aspect, 1);
+  cam.position.copy(controls.target).addScaledVector(new THREE.Vector3(...direction).normalize(),2000);
+  cam.lookAt(controls.target); cam.updateMatrixWorld();
+  let extentX=0, extentY=0;
+  for (const x of [box.min.x,box.max.x]) for (const y of [box.min.y,box.max.y]) for (const z of [box.min.z,box.max.z]) {
+    const p=new THREE.Vector3(x,y,z).project(cam);
+    extentX=Math.max(extentX,Math.abs(p.x)); extentY=Math.max(extentY,Math.abs(p.y));
+  }
+  cam.zoom=fill/Math.max(extentX,extentY); cam.updateProjectionMatrix(); controls.update();
+}
+
+// Two skies, same code: blue-hour dusk by default, ?sky=moon for the darker night.
+export const SKY_MODE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sky') === 'moon') ? 'moon' : 'dusk';
+const SKY = {
+  moon: { stops: ['#1c2747', '#2e3e63', '#4b5b82'], warm: 'rgba(240,170,120,.22)', hills: ['#3a4769', '#2b3655'], hemi: [0xb8c8ff, 0x2a3350, 1.6], sun: [0xe4e9ff, 1.8], d2: 0x7fb6d8 },
+  dusk: { stops: ['#3b4a7e', '#7a6f9e', '#d9a08e'], warm: 'rgba(255,190,140,.35)', hills: ['#5b5a86', '#46466f'], hemi: [0xd6d8ff, 0x3e3e5c, 1.25], sun: [0xffe2c8, 2.7], d2: 0x9fb6e0 },
+}[SKY_MODE];
+
 export function addLights(scene, night = false, shadowBox = null) {
-  scene.add(new THREE.HemisphereLight(night ? 0xaec4ff : 0xf2f7ff, night ? 0x141a28 : 0x5f6f80, night ? 1.05 : 0.95));
-  const d = new THREE.DirectionalLight(night ? 0xdfe6ff : 0xfff6e8, night ? 1.85 : 2.3);
+  scene.add(new THREE.HemisphereLight(night ? SKY.hemi[0] : 0xf2f7ff, night ? SKY.hemi[1] : 0x5f6f80, night ? SKY.hemi[2] : 0.95));
+  const d = new THREE.DirectionalLight(night ? SKY.sun[0] : 0xfff6e8, night ? SKY.sun[1] : 2.3);
   const tgt = new THREE.Object3D(); scene.add(tgt);
   if (shadowBox) {
     const c = shadowBox.getCenter(new THREE.Vector3()), s = shadowBox.getSize(new THREE.Vector3());
@@ -399,7 +461,9 @@ export function addLights(scene, night = false, shadowBox = null) {
   } else d.position.set(-300, 900, 450);
   d.target = tgt;
   scene.add(d);
-  const d2 = new THREE.DirectionalLight(0xbfd9ff, 0.6);
+  const fill = new THREE.DirectionalLight(0xc5d8e1, 0.65);
+  fill.position.set(350, 650, 700); scene.add(fill);
+  const d2 = new THREE.DirectionalLight(night ? SKY.d2 : 0x60e7e3, 0.5);
   d2.position.set(600, 300, -200);
   scene.add(d2);
 }
@@ -414,6 +478,60 @@ export function makeStage(canvas, { bloom = true } = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   let composer = null, bloomPass = null, cam = null;
+  let skyOn = false, skyW = canvas.clientWidth || 1024, skyH = canvas.clientHeight || 768;
+  const paintSky = () => {
+    const W = Math.max(64, Math.round(skyW / 2)), H = Math.max(64, Math.round(skyH / 2));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, SKY.stops[0]); gr.addColorStop(0.55, SKY.stops[1]); gr.addColorStop(1, SKY.stops[2]);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // a band of warm light low on the horizon, so the dark is never dead black
+    const hz = g.createRadialGradient(W * 0.5, H * 1.05, H * 0.05, W * 0.5, H * 1.05, H * 0.75);
+    hz.addColorStop(0, SKY.warm); hz.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hz; g.fillRect(0, 0, W, H);
+    let seed = 73; const rand = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+    // stars: mostly single pixels, some 2×2, a few bright four-point ones
+    const n = Math.round(W * H / (SKY_MODE === 'dusk' ? 3000 : 1100));
+    for (let i = 0; i < n; i++) {
+      const x = Math.floor(rand() * W), y = Math.floor(rand() * H * 0.7), r = rand();
+      g.globalAlpha = 0.35 + rand() * 0.6;
+      g.fillStyle = r > 0.85 ? '#cfe6ff' : r > 0.7 ? '#7fd3dc' : '#8ea3c4';
+      if (r > 0.96) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
+      else g.fillRect(x, y, r > 0.75 ? 2 : 1, r > 0.75 ? 2 : 1);
+    }
+    g.globalAlpha = 1;
+    // a square moon with a soft glow and darker crater pixels
+    const m = Math.max(12, Math.round(Math.min(W, H) * 0.075)), mx = Math.round(W * 0.56), my = Math.round(H * 0.07);
+    const glow = g.createRadialGradient(mx + m / 2, my + m / 2, m * 0.4, mx + m / 2, my + m / 2, m * 2.6);
+    glow.addColorStop(0, 'rgba(190,215,255,.22)'); glow.addColorStop(1, 'rgba(190,215,255,0)');
+    g.fillStyle = glow; g.fillRect(mx - m * 3, my - m * 3, m * 7, m * 7);
+    g.fillStyle = '#e9eef7'; g.fillRect(mx, my, m, m);
+    g.fillStyle = '#c3cad8'; g.fillRect(mx, my + m - 2, m, 2); g.fillRect(mx + m - 2, my, 2, m);
+    const q = m / 8;
+    g.fillStyle = '#b6bfd0';
+    for (const [cx, cy, cw] of [[1, 1, 2], [5, 2, 1], [2, 5, 1], [5, 5, 2], [3, 3, 1]]) g.fillRect(mx + cx * q, my + cy * q, cw * q, cw * q);
+    // two ranges of stepped voxel hills; the nearer one darker, with torch specks
+    for (let layer = 0; layer < 2; layer++) {
+      const ridge = layer ? [[0, .92], [.12, .84], [.25, .9], [.38, .79], [.52, .87], [.68, .81], [.83, .9], [1, .82]]
+        : [[0, .83], [.14, .7], [.28, .79], [.45, .64], [.6, .77], [.75, .68], [1, .8]];
+      const step = Math.max(4, Math.round(W / 128));
+      g.fillStyle = SKY.hills[layer];
+      for (let x = 0; x < W; x += step) {
+        const u = x / W; let i = 0; while (i < ridge.length - 2 && u > ridge[i + 1][0]) i++;
+        const [ax, ay] = ridge[i], [bx, by] = ridge[i + 1];
+        const y = Math.floor((ay + (by - ay) * (u - ax) / (bx - ax)) * H / step) * step;
+        g.fillRect(x, y, step, H - y);
+      }
+      if (layer) for (const u of [0.18, 0.47, 0.79]) {
+        const x = Math.round(W * u), y = Math.round(H * 0.93);
+        g.fillStyle = '#ffc35a'; g.fillRect(x, y, 2, 2);
+      }
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    scene.background?.dispose?.(); scene.background = t;
+  };
   const stage = {
     renderer, scene,
     setCamera(c) {
@@ -421,22 +539,20 @@ export function makeStage(canvas, { bloom = true } = {}) {
       if (!bloom) return;
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, c));
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.45, 0.92);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.6, 0.2, 0.86);
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
     },
     setSize(w, h) {
       renderer.setSize(w, h, false);
+      if (skyOn && (Math.abs(w - skyW) > 40 || Math.abs(h - skyH) > 40)) { skyW = w; skyH = h; paintSky(); }
       if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     },
     render() { if (composer) composer.render(); else renderer.render(scene, cam); },
-    // sky gradient painted into the scene so bloom keeps working
-    setSky(top, bottom) {
-      const c = document.createElement('canvas'); c.width = 2; c.height = 256;
-      const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
-      gr.addColorStop(0, top); gr.addColorStop(1, bottom); g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
-    },
+    // Night sky painted at half the viewport resolution and drawn with square
+    // pixels, so the moon stays square on every screen. Redrawn on resize.
+    setSky() { skyOn = true; paintSky(); },
+
   };
   return stage;
 }

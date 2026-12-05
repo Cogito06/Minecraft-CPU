@@ -1,3 +1,4 @@
+import { goalView } from './goal-view.js';
 import * as D from './data.js';
 import { assemble, makeMachine, step } from './cpu.js';
 
@@ -87,6 +88,7 @@ root.innerHTML = `
   <h1>${D.esc(g.done ? (ms?.title || goal.label) : `${goal.name || goal.label} · 程序与进展`)}</h1>
   <div class="byline">${by}${badge}</div>
   ${g.done && ms?.lede ? `<p class="lede-ms">${D.esc(ms.lede)}</p>` : `<p class="lede-ms">${D.esc(D.text('pendingLede'))}</p>`}
+  <div class="goal-world" id="goalWorld"></div>
   ${consoleHTML}
   ${statsHTML}
   <div class="ms-body">
@@ -97,6 +99,8 @@ root.innerHTML = `
     ${nextGoal ? `<a class="next-goal" href="milestone.html?goal=${encodeURIComponent(nextGoal.id)}"><small>下一站</small><b>${D.esc(nextGoal.label)}</b><span>→</span></a>` : ''}
     <p class="foot"><a href="index.html">← 回到整台机器</a></p>
   </div>`;
+
+goalView(document.getElementById('goalWorld'), data, goal);
 
 /* ---------- run the replay ---------- */
 if (prog) {

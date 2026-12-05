@@ -1,4 +1,6 @@
-import { THREE, loadSchem, buildModule, makeIsoCamera, frame, addLights, project, makeStage } from './voxel.js';
+import { makeIsland, islandUnit } from './world.js';
+import { motion, slateTexture, signalLight, beacons } from './night.js';
+import { THREE, loadSchem, buildModule, makeIsoCamera, frame, frameProjected, addLights, project, makeStage } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
 
@@ -12,7 +14,7 @@ const rep = data.reports[id];
 const judge = data.judge[id];
 const state = D.stateAt(data);
 const ss = state.slots[id];
-const night = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+const night = () => true;
 D.applyPageMetadata('part', slot.name);
 
 let schem = null;
@@ -110,40 +112,40 @@ function viewer(el, { lit, marks, bg } = {}) {
   el.prepend(canvas);
   const stage = makeStage(canvas);
   const renderer = stage.renderer, scene = stage.scene;
-  if (marks?.length) { const c = getComputedStyle(el).backgroundColor; stage.setSky(c, c); }
-  else if (night()) stage.setSky('#16294a', '#0a1424'); else stage.setSky('#9fd0f2', '#dcecf8');
+  stage.setSky('#030711', '#172631');
+  renderer.shadowMap.enabled = false;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   const cam = makeIsoCamera(1);
   stage.setCamera(cam);
-  addLights(scene, night(), new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(schem.w, 20, schem.d)));
-  {
-    // dark plate under the part
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const gg = c.getContext('2d'); gg.fillStyle = '#2a333f'; gg.fillRect(0, 0, 64, 64); gg.fillStyle = '#3a4757'; gg.fillRect(0, 0, 64, 1); gg.fillRect(0, 0, 1, 64);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(schem.w / 4, schem.d / 4); t.colorSpace = THREE.SRGBColorSpace;
-    const side = new THREE.MeshStandardMaterial({ color: 0x1c232c, metalness: 0.4, roughness: 0.5 });
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(schem.w, 2, schem.d), [side, side, new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0.25 }), side, side, side]);
-    plate.position.set(schem.w / 2, -1, schem.d / 2); plate.receiveShadow = true; scene.add(plate);
-  }
+  addLights(scene, true);
+  // the part sits on its own small floating island, like the homepage
+  const unit = islandUnit(schem.w + 8, schem.d + 8);
+  makeIsland(scene, [{ x: -4, z: -4, w: schem.w + 8, d: schem.d + 8 }], { unit });
+  beacons(scene, [0.15,0.38,0.62,0.85].map(t => [schem.w*t,1,schem.d+1]), Math.max(1, Math.min(schem.w,schem.d)/35));
   const controls = new OrbitControls(cam, renderer.domElement);
-  controls.enableDamping = true; controls.enablePan = false; controls.minZoom = 0.6; controls.maxZoom = 6;
+  controls.enableDamping = !motion.matches; controls.enablePan = false; controls.minZoom = 0.6; controls.maxZoom = 6;
   let g = null;
   const setModel = (litSet) => {
     if (g) scene.remove(g);
-    g = buildModule(schem, { lit: litSet });
+    g = buildModule(schem, { lit: litSet, displayPower: !litSet });
     g.position.y = -g.userData.minY;
     scene.add(g);
   };
   setModel(lit);
   const bb = new THREE.Box3().setFromObject(g);
+  bb.expandByPoint(new THREE.Vector3(-4,-unit,-4));
+  bb.expandByPoint(new THREE.Vector3(schem.w+4,0,schem.d+4));
   let svg = null, labels = [];
   if (marks?.length) {
     svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.appendChild(svg);
     labels = marks.map((m, i) => { const d = document.createElement('div'); d.className = 'mark'; d.innerHTML = `<span class="n">${i + 1}</span><span>${D.esc(m.text)}</span>`; el.appendChild(d); return d; });
   }
-  const resize = () => { const w = el.clientWidth, h = el.clientHeight; stage.setSize(w, h); frame(cam, controls, bb, w / h, marks?.length ? (w < 640 ? 0.7 : 1.05) : 0.62); };
+  const resize = () => { const w = el.clientWidth, h = el.clientHeight; stage.setSize(w, h); if (marks?.length) frame(cam, controls, bb, w / h, w < 640 ? 0.7 : 1.05);
+    else frameProjected(cam, controls, bb, w / h, [1,0.58,1], w < 640 ? 0.92 : 0.98); };
   addEventListener('resize', resize); resize();
   const v = new THREE.Vector3();
-  const loop = () => {
+  const loop = (now = 0) => {
+    signalLight(scene, now);
     controls.update();
     if (svg) {
       const w = el.clientWidth;
