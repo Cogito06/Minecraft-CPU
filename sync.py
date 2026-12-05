@@ -127,6 +127,12 @@ def model_blocks(path):
     return count
 
 
+def tested_copy(out, sid, digest):
+    """Where a tested model is kept by fingerprint; --clean never removes these."""
+    safe = ''.join(c for c in str(digest or '') if c in '0123456789abcdef')
+    return out / 'model-archive' / f'{sid}-{safe or "none"}.schem'
+
+
 def clean_outputs(out):
     # Verify absolute targets before any deletion; never follow a redirection.
     targets = [out / 'data/events.jsonl'] + [out / p for p in
@@ -283,8 +289,18 @@ def sync(repo, out, clean=False):
             # module while sync is running.
             model_bytes = candidate.read_bytes()
             actual = hashlib.sha256(model_bytes).hexdigest()
+            kept = tested_copy(out, sid, judge.get('artifact_sha256'))
             if actual == judge.get('artifact_sha256'):
                 selected, provisional = candidate, True
+                if not kept.exists():
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    kept.write_bytes(model_bytes)
+            elif kept.is_file() and sha256(kept) == judge.get('artifact_sha256'):
+                # The module was edited after its test. Keep showing the version
+                # that was tested, never the untested new file.
+                model_bytes = kept.read_bytes()
+                selected, provisional = kept, True
+                print(f'{sid}: 文件已改、还没重新测，继续展示上次测过的模型（{judge.get("artifact_sha256")[:12]}）')
             else:
                 print(f'{sid}: SHA256 不一致，不拷模型（判分 {judge.get("artifact_sha256")}；文件 {actual}）')
         else:

@@ -20,9 +20,9 @@
     },
     "decoder": {
       "judge": true,
-      "model": false,
+      "model": true,
       "report": false,
-      "model_blocks": 0
+      "model_blocks": 121400
     },
     "ram": {
       "judge": true,
@@ -91,5 +91,5 @@
       "model_blocks": 35149
     }
   },
-  "generated_at": "2026-12-05T20:05:29.804853Z"
+  "generated_at": "2026-12-05T20:10:37.108058Z"
 }

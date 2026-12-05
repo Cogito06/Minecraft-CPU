@@ -93,7 +93,7 @@
   "first_failure": null,
   "evidence": "server",
   "full_gate": false,
-  "provisional": false,
+  "provisional": true,
   "phase_rt": 256,
   "budget_provisional": true
 }

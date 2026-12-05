@@ -315,3 +315,28 @@ def test_program_times_only_enrich_hardware_events(tmp_path):
               {'kind': 'pass', 'slot_id': 'machine', 'detail': {'program': 'mul'}}]
     sync.supplement_program_times(events, path)
     assert all('finished_at' not in e['detail'] for e in events)
+
+
+def test_tested_model_is_kept_and_shown_after_the_module_changes(workspace, capsys):
+    repo, out = workspace
+    tested = (repo / 'modules/arithmetic/module.schem').read_bytes()
+    sync.sync(repo, out)
+    kept = list((out / 'model-archive').glob('arithmetic-*.schem'))
+    assert len(kept) == 1 and kept[0].read_bytes() == tested
+    schematic(repo / 'modules/arithmetic/module.schem', solid=1)  # edited, not re-tested
+    result = sync.sync(repo, out, clean=True)
+    assert result['arithmetic'] == {'judge': True, 'model': True, 'report': False, 'model_blocks': 2}
+    assert (out / 'models/arithmetic.schem').read_bytes() == tested
+    assert sync.read_json(out / 'data/judge/arithmetic.json')['provisional'] is True
+    assert kept[0].exists()  # --clean keeps the archive
+    assert '上次测过' in capsys.readouterr().out
+
+
+def test_archived_copy_with_wrong_fingerprint_is_not_used(workspace):
+    repo, out = workspace
+    judged = sync.read_json(repo / 'runs/arithmetic/latest.json')['artifact_sha256']
+    fake = sync.tested_copy(out, 'arithmetic', judged)
+    schematic(fake, solid=1)  # bytes do not match the judged fingerprint
+    schematic(repo / 'modules/arithmetic/module.schem', solid=3)
+    result = sync.sync(repo, out)
+    assert not result['arithmetic']['model']
