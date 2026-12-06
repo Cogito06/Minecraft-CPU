@@ -32,10 +32,12 @@ export function goalView(host, data, goal) {
   resize(); new ResizeObserver(resize).observe(host);
   const loop = (now=0) => { controls.update(); signalLight(stage.scene,now); flowWires(now); stage.render(); requestAnimationFrame(loop); }; loop();
   (async () => {
+    const fetched = parts.map(part => data.index.slots?.[part.id]?.model ? loadSchem(`models/${part.id}.schem`).catch(e => e) : null);
     for (const [i, part] of parts.entries()) {
-      if (!data.index.slots?.[part.id]?.model) continue;
+      if (!fetched[i]) continue;
       try {
-        const schem = await loadSchem(`models/${part.id}.schem`);
+        const schem = await fetched[i];
+        if (schem instanceof Error) throw schem;
         const model = buildModule(schem, { maxInstances: 1800, opaque: true, displayPower: true });
         fitModuleToBox(model,[32,12,32]); roots[i].ghost.visible = false; roots[i].root.add(model);
       } catch (e) { console.warn(part.id, e); }

@@ -774,9 +774,12 @@ async function loadModels() {
   const queue = M.slots.filter(s => data.index.slots?.[s.id]?.model)
     .sort((a,b) => (data.index.slots[a.id].model_blocks || Infinity) - (data.index.slots[b.id].model_blocks || Infinity));
   let completed = 0;
+  // start every download at once (each request has its own network wait), then build them one by one
+  const fetched = new Map(queue.map(s => [s.id, loadSchem(`models/${s.id}.schem`).catch(e => e)]));
   for (const s of queue) {
     try {
-      const sch = await loadSchem(`models/${s.id}.schem`);
+      const sch = await fetched.get(s.id);
+      if (sch instanceof Error) throw sch;
       const model = buildModule(sch, { opaque: true, displayPower: true });
       if (!data.realLayout) fitModuleToBox(model, s.size);
       if (data.realLayout) {
