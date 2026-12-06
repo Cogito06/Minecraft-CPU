@@ -1,10 +1,10 @@
 {
   "slot_id": "decoder",
-  "run_id": "decoder-sprint-1205-1711",
+  "run_id": "decoder-v03-live-1206-01",
   "tier": "PRECHECK",
   "status": "PASS",
-  "cases_total": 64,
-  "cases_run": 64,
+  "cases_total": 110,
+  "cases_run": 110,
   "placements": [
     [
       0,
@@ -14,23 +14,24 @@
   ],
   "max_latency_rt": {
     "IMM": 176,
-    "ADDR": 173,
+    "ADDR": 172,
     "B_SEL": 242,
-    "SUB": 205,
-    "OR_SEL": 206,
-    "RIGHT": 206,
+    "SUB": 171,
+    "OR_SEL": 169,
+    "RIGHT": 173,
     "R_SEL": 243,
     "A_WE": 182,
     "C_WE": 185,
     "RAM_WE": 163,
     "OUT_WE": 186,
-    "ACK": 174,
+    "ACK": 175,
     "TAKE": 180,
     "ADVANCE": 188,
     "TARGET": 175,
     "OUT_INDEX": 171,
-    "HALTED": 144,
-    "FAULT": 157
+    "HALTED": 145,
+    "FAULT": 157,
+    "DEC": 172
   },
   "budget_rt": {
     "IMM": 8,
@@ -50,16 +51,17 @@
     "TARGET": 8,
     "OUT_INDEX": 8,
     "HALTED": 8,
-    "FAULT": 8
+    "FAULT": 8,
+    "DEC": 8
   },
-  "artifact_sha256": "94635ef13e4a3dfea3a6a13266536602f0744b1743da860f46ed599870e626c9",
-  "block_count": 121400,
+  "artifact_sha256": "2480c65cbc4395b348120fe0842b25a1669971453f72a1cfcd384e08a998edd1",
+  "block_count": 122452,
   "size": [
     264,
     13,
     1124
   ],
-  "ran_at": "2026-12-05T10:20:10.023081Z",
+  "ran_at": "2026-12-06T06:33:40.415958Z",
   "gates": [
     {
       "name": "profile_box",
