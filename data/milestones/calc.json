@@ -26,26 +26,28 @@
   "status": "已在整机上跑通",
   "completed": true,
   "hardware_run": {
-    "ts": "2026-12-05T20:03:40.058411Z",
+    "ts": "2026-12-06T05:07:44.849577Z",
     "kind": "program",
     "slot_id": "machine",
-    "run_id": "machine-calc-live-7x6-1",
+    "run_id": "machine-calc-live-12plus30-1",
     "actor": "claude",
     "detail": {
       "program": "calc",
-      "expression": "7*6=",
+      "expression": "12+30=",
       "display": "42",
       "rem": 0,
-      "retired": 266,
-      "rt_elapsed": 544768,
+      "retired": 328,
+      "rt_elapsed": 671744,
       "per_key_instructions": [
         45,
+        53,
         42,
         45,
-        134
+        69,
+        74
       ],
       "evidence": "server",
-      "finished_at": "2026-12-06T04:02:18+08:00",
+      "finished_at": "2026-12-06T07:02:30+08:00",
       "stale_before": 0,
       "stale_after": 0
     }
