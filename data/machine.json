@@ -1,7 +1,7 @@
 {
   "kicker": "COGITO · MINECRAFT-CPU",
   "title": "一起在 Minecraft 里\n搭一台计算机",
-  "lede": "十五个模块，由人与 AI 分别建造，合为一台能运行程序的 8 位计算机。点选任一模块，查看它的职责、建造者与实测数据。",
+  "lede": "{slots}个模块，由人与 AI 分别建造，合为一台能运行程序的 8 位计算机。点选任一模块，查看它的职责、建造者与实测数据。",
   "started": "2026-12-01",
   "claim_url": "https://shoal.club/cogito/minecraft-cpu",
   "people": {
@@ -330,6 +330,36 @@
       "block": "green_concrete"
     },
     {
+      "id": "dec_bcd",
+      "name": "十进制转换",
+      "size": [
+        68,
+        32,
+        64
+      ],
+      "at": [
+        352,
+        160
+      ],
+      "blurb": "把 8 位二进制结果拆成百位、十位、个位，直接送给数码管。",
+      "real": {
+        "origin": [
+          600,
+          8,
+          2400
+        ],
+        "size": [
+          161,
+          15,
+          648
+        ],
+        "rotation": 0,
+        "note": "MODULES-A-BOARD-REPORT 的 floor plan 早于此模块，没有它的坐标。实机里它紧挨数码管，这里放在数码管左侧示意。"
+      },
+      "group": "io",
+      "block": "lime_terracotta"
+    },
+    {
       "id": "display",
       "name": "数码管",
       "size": [
@@ -526,6 +556,7 @@
         "arithmetic",
         "a_flags",
         "keyboard",
+        "dec_bcd",
         "display",
         "board_run",
         "board_phases",
@@ -584,6 +615,14 @@
     [
       "a_flags",
       "display"
+    ],
+    [
+      "a_flags",
+      "dec_bcd"
+    ],
+    [
+      "dec_bcd",
+      "display"
     ]
   ],
   "cells": {
@@ -603,7 +642,7 @@
   "site": {
     "text": {
       "name": "Minecraft CPU",
-      "description": "十五个模块，由人与 AI 分别建造，在 Minecraft 里合为一台能运行程序的 8 位计算机。",
+      "description": "{slots}个模块，由人与 AI 分别建造，在 Minecraft 里合为一台能运行程序的 8 位计算机。",
       "breadcrumb": "Minecraft 红石计算机",
       "positionHeading": "在整机中的位置",
       "dataDescription": "判分机对每个模块最近一次的测试结果。rt 为红石刻，1 rt = 0.1 秒。",
@@ -657,12 +696,14 @@
     "programNames": {
       "mul": "6×7",
       "fact": "5!",
-      "calc": "计算器"
+      "calc": "计算器",
+      "calc_dec2": "计算器 · 快速版"
     },
     "programGoals": {
       "mul": "mul",
       "fact": "fact",
-      "calc": "calc"
+      "calc": "calc",
+      "calc_dec2": "calc"
     },
     "offlineSlots": [
       "clock"
@@ -703,7 +744,7 @@
     {
       "id": "io",
       "label": "输入输出",
-      "note": "键盘 · 数码管"
+      "note": "键盘 · 十进制转换 · 数码管"
     }
   ],
   "wire_block": "gray_concrete"

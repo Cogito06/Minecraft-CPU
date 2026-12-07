@@ -18,6 +18,12 @@ BOARD = {
     'board_result': ('结果通路', [448, 288], '在加减、逻辑与移位结果之间选择输出。'),
 }
 WAITING = '尚未在整机上运行'
+# Whole-machine programs and the goal card each one completes. calc_dec2 is the
+# faster calculator ROM (decimal conversion in hardware); it counts toward calc.
+PROGRAM_GOALS = {'mul': 'mul', 'fact': 'fact', 'calc': 'calc', 'calc_dec2': 'calc'}
+# Judge outcomes that are not a verdict on the module: a dry run executes no
+# case, an infrastructure error means the server, not the module, failed.
+NOT_A_RESULT = ('DRY_RUN', 'INFRA_ERROR')
 
 
 def read_json(path):
@@ -69,7 +75,7 @@ def hardware_program(event):
         return False
     actor = str(event.get('actor', '')).lower()
     detail = event.get('detail')
-    if not isinstance(detail, dict) or detail.get('program') not in ('mul', 'fact', 'calc'):
+    if not isinstance(detail, dict) or detail.get('program') not in PROGRAM_GOALS:
         return False
     evidence = str(event.get('evidence', detail.get('evidence', ''))).lower()
     if ('emulat' in actor or 'simulat' in actor
@@ -95,8 +101,11 @@ def filtered_events(path):
             dropped += 1
             continue
         sid = str(event.get('slot_id') or '')
+        detail = event.get('detail') if isinstance(event.get('detail'), dict) else {}
         if (sid in ('emulator', 'not1') or sid.startswith(('example_', 'wire1'))
-                or (event.get('kind') == 'program' and not hardware_program(event))):
+                or (event.get('kind') == 'program' and not hardware_program(event))
+                or str(detail.get('status', '')).upper() in NOT_A_RESULT
+                or str(detail.get('evidence', '')).lower() == 'dry-run'):
             dropped += 1
             continue
         good.append(event)
@@ -164,7 +173,12 @@ def update_machine(machine, layout, events):
             machine['slots'].append({'id': sid, 'name': name, 'at': at,
                                      'size': [68, 32, 64], 'blurb': blurb})
     for slot in machine['slots']:
-        slot['real'] = layout[slot['id']]
+        # A module newer than the report's floor plan keeps the placement
+        # recorded in machine.json (see its real.note).
+        if slot['id'] in layout:
+            slot['real'] = layout[slot['id']]
+        elif not (slot.get('real') or {}).get('origin'):
+            raise ValueError(f"{slot['id']} 在 floor plan 里没有坐标，machine.json 也没有 real")
         slot.pop('claim_url', None)
     machine['real_source'] = 'MODULES-A-BOARD-REPORT.md#real-size-floor-plan'
     machine['real_offset'] = [0, 0, 0]
@@ -187,7 +201,7 @@ def update_machine(machine, layout, events):
 def last_verdict(runs, judge):
     """A dry run (nothing executed) is not a verdict: fall back to the newest run
     that actually ran cases, so a module never loses its last real result."""
-    if judge is None or (judge.get('status') != 'DRY_RUN' and judge.get('cases_run', 1)):
+    if judge is None or (judge.get('status') not in NOT_A_RESULT and judge.get('cases_run', 1)):
         return judge
     real = []
     for summary in runs.glob('*/summary.json'):
@@ -195,7 +209,7 @@ def last_verdict(runs, judge):
             run = read_json(summary)
         except (OSError, ValueError):
             continue
-        if isinstance(run, dict) and run.get('status') not in (None, 'DRY_RUN') and run.get('cases_run', 1):
+        if isinstance(run, dict) and run.get('status') not in (None, *NOT_A_RESULT) and run.get('cases_run', 1):
             real.append((iso_instant(run.get('ran_at')) or datetime.min.replace(tzinfo=timezone.utc), run))
     return max(real, key=lambda r: r[0])[1] if real else judge
 
@@ -259,14 +273,15 @@ def update_milestones(out, events):
                  ['更换程序，同一组运算与存储模块即可完成另一种计算。'],
                  ['外层由 5 递减至 1，内层以重复加法实现乘法。', '回放中可观察计数器、临时和与结果的变化。']),
         'calc': ('计算器：把结果送到数码管', '程序将 12+34 的结果拆为十位与个位，送入显示通路。下方可逐步回放。',
-                 ['键盘与数码管用于输入算式、读取十进制结果。'],
-                 ['程序反复减去 10 以得到十位，余数即为个位。', '此回放展示显示转换；完整的按键与四则运算尚待整机验证。']),
+                 ['键盘与数码管用于输入算式、读取十进制结果。',
+                  '快速版改由十进制转换模块直接拆出百、十、个位，同一道 7×6 执行的指令约少一半。'],
+                 ['程序反复减去 10 以得到十位，余数即为个位。', '此回放展示显示转换；整机上用键盘按出的算式见运行记录。']),
     }
     for gid, text in texts.items():
         path = out / 'data/milestones' / f'{gid}.json'
         source = path if path.exists() else SITE / 'data/milestones' / f'{gid}.json'
         milestone = read_json(source)
-        completed = [e for e in events if hardware_program(e) and e['detail']['program'] == gid]
+        completed = [e for e in events if hardware_program(e) and PROGRAM_GOALS[e['detail']['program']] == gid]
         latest = completed[-1] if completed else None
         milestone.update(status='已在整机上运行通过' if latest else WAITING,
                          completed=bool(latest), date=program_date(latest) if latest else None,

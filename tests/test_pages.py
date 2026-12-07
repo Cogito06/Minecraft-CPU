@@ -113,3 +113,15 @@ def test_resource_index_matches_files_and_ids():
 
 def test_nojekyll_marker_is_empty():
     assert (SITE / '.nojekyll').read_bytes() == b''
+
+
+def test_static_module_count_matches_the_module_list():
+    # Crawlers and the no-script fallback read the numeral written in the HTML;
+    # scripts replace it from machine.json. Both must say the same.
+    digits = '零一二三四五六七八九'
+    n = len(json.loads((SITE / 'data/machine.json').read_text(encoding='utf-8'))['slots'])
+    word = digits[n] if n < 10 else f"{digits[n // 10] if n >= 20 else ''}十{digits[n % 10] if n % 10 else ''}"
+    for page in ('index.html', 'part.html', 'milestone.html'):
+        html = (SITE / page).read_text(encoding='utf-8')
+        counts = re.findall(r'(?<![一-鿿])([零一二三四五六七八九十]+)(?:</span>)?个模块', html)
+        assert counts and set(counts) == {word}, (page, counts)

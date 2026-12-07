@@ -24,7 +24,7 @@ try { if (data.index.slots?.[id]?.model) schem = await loadSchem(`models/${id}.s
 
 /* ---------- badge ---------- */
 function badge() {
-  if (judge?.provisional && judge.status === 'PASS') return '<span class="badge">实测通过</span>';
+  if ((judge?.provisional || judge?.tier === 'PRECHECK') && judge.status === 'PASS') return '<span class="badge">实测通过</span>';
   if (judge?.status === 'PASS' && judge.tier === 'PASS') return '<span class="badge">完整测试已通过</span>';
   if (judge?.status === 'PASS') return `<span class="badge pre">预检通过${ss.status === 'integrated' ? ' · 已并入整机' : ''}</span>`;
   if (judge) return '<span class="badge pre">修改中</span>';
@@ -58,7 +58,7 @@ function miniMap() {
 function tech() {
   if (!judge) return '';
   const rows = [
-    ['测试', judge.status === 'PASS' ? (judge.provisional ? '实测通过' : judge.tier === 'PASS' ? '完整测试通过' : '预检通过') : '没过'],
+    ['测试', judge.status === 'PASS' ? ((judge.provisional || judge.tier === 'PRECHECK') ? '实测通过' : judge.tier === 'PASS' ? '完整测试通过' : '预检通过') : '没过'],
     ['用例数', `${judge.cases_run ?? '—'} / ${judge.cases_total ?? '—'}`],
     ['摆放', judge.placements != null ? `${Array.isArray(judge.placements) ? judge.placements.length : judge.placements} 种` : '—'],
     ...Object.entries(judge.max_latency_rt || {}).map(([p, v]) => [`输出 ${p} 最慢`, D.esc(D.latencyText(judge, v))]),

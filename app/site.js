@@ -3,7 +3,7 @@
 export const DEFAULT_SITE = {
   "text": {
     "name": "Minecraft CPU",
-    "description": "十五个模块，由人与 AI 分别建造，在 Minecraft 里合为一台能运行程序的 8 位计算机。",
+    "description": "{slots}个模块，由人与 AI 分别建造，在 Minecraft 里合为一台能运行程序的 8 位计算机。",
     "breadcrumb": "Minecraft 红石计算机",
     "positionHeading": "在整机中的位置",
     "dataDescription": "判分机对每个模块最近一次的测试结果。rt 为红石刻，1 rt = 0.1 秒。",
@@ -100,7 +100,16 @@ export function configureSite(machine) {
   return current;
 }
 export const site = () => current;
+// Chinese count for small numbers (16 → 十六), so copy follows the module list.
+export function cnCount(n) {
+  const d = '零一二三四五六七八九';
+  if (!Number.isInteger(n) || n < 0 || n >= 100) return String(n);
+  if (n < 10) return d[n];
+  return `${n >= 20 ? d[Math.floor(n / 10)] : ''}十${n % 10 ? d[n % 10] : ''}`;
+}
+export const slotCount = () => cnCount(currentMachine.slots?.length ?? 0);
 export function text(key, values = {}) {
+  values = { slots: slotCount(), ...values };
   return String(current.text[key] ?? '').replace(/\{(\w+)\}/g, (all, key) => String(values[key] ?? all));
 }
 export function programGoal(id) { return current.programGoals[id] ?? id; }
@@ -113,6 +122,7 @@ export function applyPageMetadata(page, label) {
   let meta = document.querySelector('meta[name="description"]');
   if (!meta) { meta = document.createElement('meta'); meta.name = 'description'; document.head.appendChild(meta); }
   meta.content = text('description');
+  document.querySelectorAll('[data-slot-count]').forEach(el => { el.textContent = slotCount(); });
   document.querySelectorAll('[data-site-text]').forEach(el => { el.textContent = text(el.dataset.siteText); });
   document.querySelectorAll('[data-site-aria]').forEach(el => { el.setAttribute('aria-label', text(el.dataset.siteAria)); });
 }

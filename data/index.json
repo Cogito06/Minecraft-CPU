@@ -60,6 +60,12 @@
       "report": false,
       "model_blocks": 64701
     },
+    "dec_bcd": {
+      "judge": true,
+      "model": true,
+      "report": false,
+      "model_blocks": 34046
+    },
     "display": {
       "judge": true,
       "model": true,
@@ -101,5 +107,5 @@
     "signal_lines": 239,
     "signal_lines_connected": 239
   },
-  "generated_at": "2026-12-07T05:53:53.942839Z"
+  "generated_at": "2026-12-07T07:40:17.501730Z"
 }

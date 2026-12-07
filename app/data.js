@@ -27,7 +27,7 @@ export async function loadAll(base = '') {
     const m = /^cell_(.+)$/.exec(e.slot_id || '');
     if (m) { ev.cell = m[1]; ev.slot_id = cells[m[1]] || null; }
     return ev;
-  }).filter((e) => !isNaN(e.t) && !/^(emulator|example_|wire1|not1)/.test(e.slot_id || '') && (e.kind === 'program' ? isMachineProgram(e) : known.has(e.slot_id))).sort((a, b) => a.t - b.t);
+  }).filter((e) => !isNaN(e.t) && !/^(emulator|example_|wire1|not1)/.test(e.slot_id || '') && !notAResult(e) && (e.kind === 'program' ? isMachineProgram(e) : known.has(e.slot_id))).sort((a, b) => a.t - b.t);
   const reports = {}, judge = {};
   await Promise.all(ids.map(async (id) => {
     const available = index.slots?.[id] || {};
@@ -55,6 +55,11 @@ export async function loadAll(base = '') {
   return { machine, events, reports, judge, index, realLayout };
 }
 
+// A dry run executes no case; an infrastructure error is the server failing,
+// not the module. Neither is a result, so neither appears on the page.
+const notAResult = (e) => ['DRY_RUN', 'INFRA_ERROR'].includes(String(e.detail?.status || '').toUpperCase())
+  || String(e.detail?.evidence || '').toLowerCase() === 'dry-run';
+
 // Only the physical machine can complete a goal. Unknown sources stay unverified.
 export function isMachineProgram(e) {
   const slot = e.slot_id;
@@ -69,10 +74,10 @@ export function isMachineProgram(e) {
 
 // What the machine printed. Older runs store it as result, the calculator as display.
 export const programResult = (e) => e?.detail?.result ?? e?.detail?.display;
-// Every expression the machine got right for one goal, oldest first ("7×6=42").
+// Every distinct expression the machine got right for one goal, oldest first ("7×6=42").
 export function solvedExpressions(events, goalId) {
-  return events.filter((e) => isMachineProgram(e) && programGoal(e.detail?.program) === goalId && e.detail?.expression)
-    .map((e) => `${String(e.detail.expression).replace(/\*/g, '×').replace(/\//g, '÷').replace(/=$/, '')}=${programResult(e) ?? '?'}`);
+  return [...new Set(events.filter((e) => isMachineProgram(e) && programGoal(e.detail?.program) === goalId && e.detail?.expression)
+    .map((e) => `${String(e.detail.expression).replace(/\*/g, '×').replace(/\//g, '÷').replace(/=$/, '')}=${programResult(e) ?? '?'}`))];
 }
 
 export const claimURL = (machine) => machine.claim_url || '#';
@@ -146,6 +151,7 @@ export function stateAt(data, t = Infinity) {
   for (const [id, s] of Object.entries(slots)) {
     const j = data.judge[id];
     s.provisional = !!j?.provisional;
+    s.passed = j?.status === 'PASS';
     s.untested = !j;
     if (t === Infinity || t >= Date.parse(j?.ran_at || '') || t >= events.at(-1)?.t) {
       if (j?.status === 'PASS' && RANK[s.status] < RANK.pass) s.status = 'pass';
@@ -164,7 +170,9 @@ export const solid = (st) => st === 'pass' || st === 'integrated';
 export function statusText(s) {
   if (!s) return '尚未实测';
   if (s.untested && s.status !== 'integrated') return '尚未实测';
-  if (s.provisional && (s.status === 'pass' || s.status === 'precheck')) return '实测通过';
+  // A server PASS reads the same whether the shown model is the tested file
+  // (provisional) or the accepted copy of it.
+  if ((s.provisional || s.passed) && (s.status === 'pass' || s.status === 'precheck')) return '实测通过';
   switch (s.status) {
     case 'integrated': return '已并入整机';
     case 'pass': return '测试通过';

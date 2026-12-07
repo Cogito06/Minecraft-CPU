@@ -368,3 +368,54 @@ def test_dry_run_does_not_replace_the_last_real_verdict(workspace):
         (repo / f'runs/arithmetic/{run}/summary.json').unlink()
     sync.sync(repo, out)
     assert sync.read_json(out / 'data/judge/arithmetic.json')['status'] == 'DRY_RUN'
+
+
+def test_dry_runs_and_infrastructure_errors_are_not_results(workspace):
+    repo, out = workspace
+    model = repo / 'modules/arithmetic/module.schem'
+    real = {'slot_id': 'arithmetic', 'run_id': 'real', 'status': 'PASS', 'cases_run': 4,
+            'artifact_sha256': sync.sha256(model), 'ran_at': '2026-12-05T10:00:00Z'}
+    infra = {'slot_id': 'arithmetic', 'run_id': 'infra', 'status': 'INFRA_ERROR', 'cases_run': 4,
+             'ran_at': '2026-12-06T10:00:00Z'}
+    for run in (real, infra):
+        sync.write_json(repo / f'runs/arithmetic/{run["run_id"]}/summary.json', run)
+    sync.write_json(repo / 'runs/arithmetic/latest.json', infra)
+    lines = [
+        {'ts': '2026-12-05T10:00:00Z', 'kind': 'precheck', 'slot_id': 'arithmetic', 'actor': 'codex',
+         'detail': {'status': 'PASS', 'evidence': 'server'}},
+        {'ts': '2026-12-06T10:00:00Z', 'kind': 'fail', 'slot_id': 'arithmetic', 'actor': 'codex',
+         'detail': {'status': 'INFRA_ERROR', 'evidence': 'server'}},
+        {'ts': '2026-12-06T11:00:00Z', 'kind': 'precheck', 'slot_id': 'arithmetic', 'actor': 'codex',
+         'detail': {'status': 'DRY_RUN', 'evidence': 'dry-run'}},
+    ]
+    (repo / 'events.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in lines), encoding='utf-8')
+    sync.sync(repo, out)
+    assert sync.read_json(out / 'data/judge/arithmetic.json')['run_id'] == 'real'
+    kept = [json.loads(l) for l in (out / 'data/events.jsonl').read_text(encoding='utf-8').splitlines()]
+    assert [e['detail']['status'] for e in kept] == ['PASS']
+
+
+def test_fast_calculator_completes_the_calculator_goal(workspace):
+    repo, out = workspace
+    run = {'ts': '2026-12-06T18:09:34Z', 'kind': 'program', 'slot_id': 'machine', 'actor': 'claude',
+           'detail': {'program': 'calc_dec2', 'expression': '255/1=', 'display': '255', 'evidence': 'server'}}
+    (repo / 'events.jsonl').write_text(json.dumps(run) + '\n', encoding='utf-8')
+    sync.sync(repo, out)
+    calc = sync.read_json(out / 'data/milestones/calc.json')
+    assert calc['completed'] is True and calc['hardware_run']['detail']['program'] == 'calc_dec2'
+    assert sync.read_json(out / 'data/milestones/mul.json')['completed'] is False
+
+
+def test_module_missing_from_floor_plan_keeps_its_recorded_placement(workspace):
+    repo, out = workspace
+    machine = sync.read_json(out / 'data/machine.json')
+    real = {'origin': [600, 8, 2400], 'size': [3, 1, 1], 'rotation': 0, 'note': '示意'}
+    machine['slots'].append({'id': 'dec_bcd', 'size': [1, 1, 1], 'at': [5, 0], 'real': real})
+    sync.write_json(out / 'data/machine.json', machine)
+    sync.sync(repo, out)
+    slots = {s['id']: s for s in sync.read_json(out / 'data/machine.json')['slots']}
+    assert slots['dec_bcd']['real'] == real
+    del machine['slots'][-1]['real']
+    sync.write_json(out / 'data/machine.json', machine)
+    with pytest.raises(ValueError):
+        sync.sync(repo, out)

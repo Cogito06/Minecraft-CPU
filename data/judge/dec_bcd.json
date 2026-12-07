@@ -1,0 +1,49 @@
+{
+  "slot_id": "dec_bcd",
+  "run_id": "dec_bcd-color-1207b",
+  "tier": "PRECHECK",
+  "status": "PASS",
+  "cases_total": 256,
+  "cases_run": 256,
+  "placements": [
+    [
+      0,
+      80,
+      0
+    ]
+  ],
+  "max_latency_rt": {
+    "ONES": 441,
+    "TENS": 432,
+    "HUNDREDS": 421
+  },
+  "budget_rt": {
+    "ONES": 480,
+    "TENS": 480,
+    "HUNDREDS": 480
+  },
+  "artifact_sha256": "cb01de071ef08ca21bd0ecc0e88cbc6d8fe22aff0ad3b1d647f5c940e6c2d69c",
+  "block_count": 34046,
+  "size": [
+    161,
+    15,
+    648
+  ],
+  "ran_at": "2026-12-07T07:02:24.617320Z",
+  "gates": [
+    {
+      "name": "latency_precheck",
+      "status": "PASS"
+    },
+    {
+      "name": "full_interface",
+      "status": "BLOCKED"
+    }
+  ],
+  "first_failure": null,
+  "evidence": "server",
+  "full_gate": false,
+  "provisional": false,
+  "phase_rt": 256,
+  "budget_provisional": true
+}

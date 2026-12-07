@@ -779,7 +779,7 @@ $('dataBtn').addEventListener('click', () => {
   const tag = (j) => {
     if (!j) return '<span class="tag">还没实测</span>';
     if (j.status !== 'PASS') return '<span class="tag bad">没过</span>';
-    return j.provisional ? '<span class="tag ok">实测通过</span>' : j.tier === 'PASS' ? '<span class="tag ok">完整测试通过</span>' : '<span class="tag pre">预检通过</span>';
+    return (j.provisional || j.tier === 'PRECHECK') ? '<span class="tag ok">实测通过</span>' : j.tier === 'PASS' ? '<span class="tag ok">完整测试通过</span>' : '<span class="tag pre">预检通过</span>';
   };
   const lat = (j) => {
     if (!j?.max_latency_rt) return '—';

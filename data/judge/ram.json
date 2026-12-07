@@ -1,6 +1,6 @@
 {
   "slot_id": "ram",
-  "run_id": "ram-sprint-1205-0421",
+  "run_id": "ram-color-1207b",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 64,
@@ -18,14 +18,14 @@
   "budget_rt": {
     "Q": 16
   },
-  "artifact_sha256": "8935e43cce9840fd04ad42274e3b0573fe9edcd99ca447d78972d7235db43dbd",
+  "artifact_sha256": "d13bbd3f8d33297822cbe7fab88ae615a5bb567a15d3d74a24c4ce1e1a31d098",
   "block_count": 285366,
   "size": [
     88,
     68,
     628
   ],
-  "ran_at": "2026-12-04T21:29:22.078462Z",
+  "ran_at": "2026-12-07T07:31:48.273552Z",
   "gates": [
     {
       "name": "profile_box",
