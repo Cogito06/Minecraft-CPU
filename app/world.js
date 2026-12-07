@@ -158,3 +158,75 @@ function paved(group, rects, top, { unit, bridgeMax, topColor, block, put }) {
   group.add(mesh);
 }
 function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+
+// Day look: the whole board is one giant chip built from blocks. A substrate of
+// dark tiles with a two-block copper rim and a gold corner marker on top, a
+// copper seam and an engraved model line on the sides, and a grid of gold pins
+// underneath standing on the ground. Returns the y of the pins' feet.
+export function chipBase(scene, r, { unit, block = 2, label = 'MC-CPU · 8-BIT', sub = '' } = {}) {
+  const group = new THREE.Group();
+  const box = new THREE.BoxGeometry(1, 1, 1), m4 = new THREE.Matrix4();
+  const put = (list, mat, y, h) => {
+    if (!list.length) return null;
+    const mesh = new THREE.InstancedMesh(box, mat, list.length);
+    list.forEach((q, i) => { m4.makeScale(q.w, q.h ?? h, q.d); m4.setPosition(q.x + q.w / 2, q.y ?? y, q.z + q.d / 2); mesh.setMatrixAt(i, m4); });
+    group.add(mesh); return mesh;
+  };
+  const snap = v => Math.round(v / block) * block;
+  const tiles = blockMaterial({ color: 0x4a524e, kind: 'concrete', size: block, jitter: 0.12, patch: 0.18, alt: 'stone', altShare: 0.1, altTone: 0.92 });
+  const tileSide = blockMaterial({ color: 0x41474a, kind: 'bricks', size: block, jitter: 0.12, patch: 0.15, alt: 'blackstone', altShare: 0.2 });
+  // the package wall: pale quartz, so the chip reads light against the plain
+  const quartz = blockMaterial({ color: 0xded8cb, kind: 'concrete', size: block, jitter: 0.06, patch: 0.1, alt: 'stone', altShare: 0.08, altTone: 0.95 });
+  const pcb = blockMaterial({ color: 0x2f3d36, kind: 'stone', size: block, jitter: 0.12, patch: 0.15 });
+  const copper = blockMaterial({ color: 0xc27b4a, kind: 'concrete', size: block, jitter: 0.16, patch: 0.12, roughness: 0.5, metalness: 0.45 });
+  const gold = blockMaterial({ color: 0xe0b450, kind: 'concrete', size: block, jitter: 0.12, patch: 0.08, roughness: 0.42, metalness: 0.6 });
+  // top slab: the floor everything stands on
+  // (kept thin: a substrate, not a box; the machine on top is the subject)
+  const slab = unit * 0.32;
+  put([r], [quartz, quartz, tiles, quartz, quartz, quartz], -slab / 2, slab);
+  // copper rim, two blocks wide and half a block proud of the floor
+  const rw = block * 2, rh = block * 0.5;
+  put([{ x: r.x, z: r.z, w: r.w, d: rw }, { x: r.x, z: r.z + r.d - rw, w: r.w, d: rw },
+    { x: r.x, z: r.z + rw, w: rw, d: r.d - rw * 2 }, { x: r.x + r.w - rw, z: r.z + rw, w: rw, d: r.d - rw * 2 }], copper, rh / 2, rh);
+  // gold orientation mark: a stepped triangle in the corner nearest the viewer
+  const tri = [], n = 6;
+  for (let i = 0; i < n; i++) tri.push({ x: r.x + r.w - rw - (n - i) * block, z: r.z + r.d - rw - (i + 1) * block, w: (n - i) * block, d: block });
+  put(tri, gold, rh / 2, rh);
+  // body: a band of tiles, a copper seam, then the dark board the pins come out of
+  const b1 = unit * 0.14, seam = Math.max(block * 0.3, unit * 0.05), b2 = unit * 0.16;
+  let y = -slab;
+  put([r], quartz, y - b1 / 2, b1);
+  const lineY = -(slab + b1) / 2; // engraving sits in the middle of the quartz wall
+  y -= b1;
+  put([{ x: r.x - 0.2, z: r.z - 0.2, w: r.w + 0.4, d: r.d + 0.4 }], copper, y - seam / 2, seam); y -= seam;
+  const inset = block;
+  put([{ x: r.x + inset, z: r.z + inset, w: r.w - inset * 2, d: r.d - inset * 2 }], pcb, y - b2 / 2, b2);
+  // the engraved line on the two faces the camera sees (+x and +z)
+  const engrave = (w, h) => {
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 128;
+    const g = c.getContext('2d');
+    g.font = '600 64px ui-monospace, Consolas, Menlo, monospace'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(52,48,42,.72)'; g.fillText(label, 24, 64);
+    const lw = g.measureText(label).width;
+    g.font = '44px ui-monospace, Consolas, Menlo, monospace'; g.fillStyle = 'rgba(52,48,42,.5)'; g.fillText(sub, lw + 80, 66);
+    g.fillStyle = 'rgba(52,48,42,.35)'; for (let x = 1500; x < 2040; x += 22) g.fillRect(x, 40, 10, 48);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, w * 128 / 2048), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  };
+  { const m = engrave(Math.min(r.w * 0.5, (slab + b1) * 0.8 * 16)); m.position.set(r.x + r.w * 0.38, lineY, r.z + r.d + 0.15); group.add(m); }
+  { const m = engrave(Math.min(r.d * 0.5, (slab + b1) * 0.8 * 16)); m.rotation.y = Math.PI / 2; m.position.set(r.x + r.w + 0.15, lineY, r.z + r.d * 0.62); group.add(m); }
+  y -= b2;
+  // pins: three rows round the edge and a block in the middle, like a socketed chip
+  const pinH = unit * 0.42, pitch = snap(Math.max(block * 5, unit * 1.6)), pins = [], pw = block * 0.6;
+  const nx = Math.floor((r.w - inset * 4) / pitch), nz = Math.floor((r.d - inset * 4) / pitch);
+  const ox = r.x + (r.w - (nx - 1) * pitch) / 2, oz = r.z + (r.d - (nz - 1) * pitch) / 2;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const edge = Math.min(i, j, nx - 1 - i, nz - 1 - j);
+    const mid = Math.abs(i - (nx - 1) / 2) < nx * 0.18 && Math.abs(j - (nz - 1) / 2) < nz * 0.18;
+    if (edge < 2 || mid) pins.push({ x: ox + i * pitch - pw / 2, z: oz + j * pitch - pw / 2, w: pw, d: pw });
+  }
+  put(pins, gold, y - pinH / 2, pinH);
+  scene.add(group);
+  group.userData.bottom = y - pinH;
+  return group;
+}

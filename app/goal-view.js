@@ -1,4 +1,6 @@
-import { makeIsland, islandUnit } from './world.js';
+import { makeIsland, islandUnit, chipBase } from './world.js';
+import { DAY } from './theme.js';
+import { makeDayBackdrop } from './dayscape.js';
 import { THREE, blockColor, makeStage, makeIsoCamera, frameProjected, addLights, loadSchem, buildModule, buildGhost, fitModuleToBox, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { motion, slateTexture, slotColors, signalLight, beacons } from './night.js';
@@ -18,7 +20,13 @@ export function goalView(host, data, goal) {
   const parts = goal.needs.map(id => data.machine.slots.find(s => s.id === id)).filter(Boolean);
   const cols = 5, spacing = 35, rows = Math.ceil(parts.length / cols);
   const w = cols * spacing, d = rows * spacing;
-  makeIsland(stage.scene, [{ x: -3, z: -3, w: w + 6, d: d + 6 }], { unit: islandUnit(w + 6, d + 6), top: blockColor(data.machine.wire_block) || null });
+  if (DAY) {
+    const chip = chipBase(stage.scene, { x: -6, z: -6, w: w + 12, d: d + 12 }, { unit: islandUnit(w + 6, d + 6), block: 1, label: 'MC-CPU · 8-BIT' });
+    // the same block plain as the homepage, without the far ranges or clouds (this camera has no perspective)
+    const land = makeDayBackdrop(stage.scene, new THREE.Box3(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(w + 6, 1, d + 6)), { groundY: chip.userData.bottom, narrow: true, still: true, horizon: false, block: 1 });
+    land.clouds.visible = false;
+  }
+  else makeIsland(stage.scene, [{ x: -3, z: -3, w: w + 6, d: d + 6 }], { unit: islandUnit(w + 6, d + 6), top: blockColor(data.machine.wire_block) || null });
   if (false) beacons(stage.scene, Array.from({length:10},(_,i) => [8+i*17,1,d+1]),2);
   const roots = parts.map((part, i) => {
     const root = new THREE.Group(); root.position.set(i % cols * spacing + 2, 2, Math.floor(i / cols) * spacing + 2);

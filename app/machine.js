@@ -1,7 +1,9 @@
 import { motion, slotColors, slateTexture, signalLight, beacons } from './night.js';
 import { blockMaterial } from './blocks.js';
 import { makeBackdrop } from './backdrop.js';
-import { makeIsland, islandUnit, islandDepth, flicker } from './world.js';
+import { makeIsland, islandUnit, islandDepth, flicker, chipBase } from './world.js';
+import { makeDayBackdrop } from './dayscape.js';
+import { dressBoard } from './pcb.js';
 import { THREE, blockColor, loadSchem, buildModule, buildGhost, fitModuleToBox, capSlotHeights, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
@@ -11,7 +13,8 @@ try { await document.fonts.load('12px Pixel'); } catch { /* fall back to system 
 
 const $ = (id) => document.getElementById(id);
 const isNarrow = () => window.matchMedia('(max-width: 860px)').matches;
-const night = () => true;
+import { DAY } from './theme.js';
+const night = () => !DAY;
 
 let data;
 try { data = await D.loadAll(); } catch (e) { $('loading').textContent = '数据没有加载出来，请稍后刷新。'; throw e; }
@@ -22,7 +25,8 @@ document.querySelector(`[data-layout="${data.realLayout ? 'real' : 'fit'}"]`)?.s
 if (!data.realLayout) {
   // A compact block, like one city: parts of the same kind stand together
   // as a district, with only a narrow street between neighbours.
-  const g = 3, ws = M.slots.map(s => s.size[0]);
+  // (day: wider streets, so each one can carry a bundle of copper traces)
+  const g = DAY ? 22 : 3, ws = M.slots.map(s => s.size[0]);
   const cw = ws.slice().sort((a, b) => ws.filter(v => v === b).length - ws.filter(v => v === a).length)[0];
   const span = s => Math.max(1, Math.round((s.size[0] + g) / (cw + g)));
   const groupRank = Object.fromEntries((M.groups || []).map((x, i) => [x.id, i]));
@@ -83,8 +87,9 @@ renderer.shadowMap.enabled = false;
 const scene = stage.scene;
 if (night()) stage.setSky('#16294a', '#0a1424'); else stage.setSky('#a3d2f3', '#5d9dd5');
 const cam = makeIsoCamera(1);
+if (DAY) cam.userData.dir = [1, 1.4, 1]; // day: look down more, so the modules fill the view and the chip wall is a thin edge
 stage.setCamera(cam);
-const heroCam = new THREE.PerspectiveCamera(30, 1, 1, 40000);
+const heroCam = new THREE.PerspectiveCamera(DAY ? 34 : 30, 1, 1, 40000);
 let where = 'hero';
 stage.useCamera(heroCam);
 const controls = new OrbitControls(cam, canvas);
@@ -121,7 +126,14 @@ const PADH = data.realLayout ? 10 : 4; // readable plate edge at either overview
 // gets its own island, joined by narrow bridges that carry the buses.
 const medianSide = (() => { const v = M.slots.map(s => Math.min(s.size[0], s.size[2])).sort((a, b) => a - b); return v[v.length >> 1]; })();
 const UNIT = data.realLayout ? Math.max(8, medianSide / 7) : islandUnit(BW, BD);
-if (data.realLayout) {
+// Day: the board is one giant chip standing on its pins on a wide plain.
+let chip = null, chipRect = null;
+if (DAY) {
+  const m = data.realLayout ? 24 : 20;
+  chipRect = { x: minX - PAD - m, z: minZ - PAD - m, w: BW + m * 2, d: BD + m * 2 };
+  chip = chipBase(scene, chipRect,
+    { unit: UNIT, block: data.realLayout ? 4 : 2, label: 'MC-CPU · 8-BIT', sub: (data.index.machine?.size || []).join(' × ') });
+} else if (data.realLayout) {
   const m = UNIT * 1.2, bw = UNIT * 1.6;
   const rects = M.slots.map(s => ({ x: s.at[0] - m, z: s.at[1] - m, w: s.size[0] + m * 2, d: s.size[2] + m * 2 }));
   for (const [a, b] of M.buses || []) {
@@ -229,8 +241,10 @@ if (false) {
 
 // buses (drawn until a real board.schem exists)
 const busMeshes = [];
-const wireOn = new THREE.MeshStandardMaterial({ color: 0xd9703f, emissive: 0xff7a3a, emissiveIntensity: 0.6, roughness: 0.5 });
-const wireOff = new THREE.MeshStandardMaterial({ color: 0x5e4438, roughness: 0.9 });
+const wireOn = DAY ? blockMaterial({ color: 0xd8915a, kind: 'concrete', size: data.realLayout ? 4 : 2, jitter: 0.12, metalness: 0.5, roughness: 0.4, emissive: 0xff8a40, emissiveIntensity: 0.18 })
+  : new THREE.MeshStandardMaterial({ color: 0xd9703f, emissive: 0xff7a3a, emissiveIntensity: 0.6, roughness: 0.5 });
+const wireOff = DAY ? blockMaterial({ color: 0x9a6a48, kind: 'concrete', size: data.realLayout ? 4 : 2, jitter: 0.12, metalness: 0.4, roughness: 0.55 })
+  : new THREE.MeshStandardMaterial({ color: 0x5e4438, roughness: 0.9 });
 const insideSlot = (x, z) => M.slots.some((s) => x >= s.at[0] - 3 && x < s.at[0] + s.size[0] + 3 && z >= s.at[1] - 3 && z < s.at[1] + s.size[2] + 3);
 function addBus([a, b]) {
   // Real-scale routing is printed on the board in a single texture below.
@@ -261,7 +275,7 @@ function addBus([a, b]) {
   mesh.userData.path = path.filter(([x, z]) => !insideSlot(x, z));
   scene.add(mesh); busMeshes.push(mesh);
 }
-(M.buses || []).forEach(addBus);
+if (!DAY) (M.buses || []).forEach(addBus); // day: routed as copper traces once the plates are placed
 const PULSES = 3;
 const pulseMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.5, 1.4),
   new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff9a50, emissiveIntensity: 2.2 }), Math.max(1, (M.buses || []).length * PULSES));
@@ -284,6 +298,9 @@ function movePulses(time) {
 }
 // slots
 const slotObjs = {};
+const padRects = {};
+const slotTone = (s, index = M.slots.indexOf(s)) => blockColor(s.block) ? new THREE.Color(blockColor(s.block)).lerp(new THREE.Color(0x1a1d24), 0.3) : new THREE.Color(slotColors[index % slotColors.length]);
+const slotKind = s => /terracotta/.test(s.block) ? 'terracotta' : /stone/.test(s.block) ? 'stone' : 'concrete';
 const hitboxes = [];
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 // one block on the boards, in scene units (the slot view is a scaled diagram)
@@ -317,8 +334,10 @@ M.slots.forEach((s, index) => {
   scene.add(contact);
   // Pads reach halfway across the street toward a neighbour of the same kind,
   // so each district reads as one block; streets stay between districts.
-  const grow = data.realLayout ? [2, 2, 2, 2] : districtGrow(s);
+  const grow = data.realLayout || DAY ? [2, 2, 2, 2] : districtGrow(s);
+  padRects[s.id] = null;
   const px0 = s.at[0] - grow[0], px1 = s.at[0] + s.size[0] + grow[1], pz0 = s.at[1] - grow[2], pz1 = s.at[1] + s.size[2] + grow[3];
+  padRects[s.id] = [px0, pz0, px1, pz1];
   // patches of a few blocks, a few cells of a sister block mixed in, and a darker ring at the edge
   const kind = /terracotta/.test(s.block) ? 'terracotta' : /stone/.test(s.block) ? 'stone' : 'concrete';
   const slotTop = blockMaterial({ color: tone, kind, size: BLOCK, jitter: 0.3, seam: 0.5, hue: 0.07, patch: 0.3,
@@ -346,6 +365,46 @@ M.slots.forEach((s, index) => {
   const top = model ? model.userData.maxY - model.userData.minY + 1 : 16;
   slotObjs[s.id] = { root, ghostOpen, ghostBuild, model, pad, slotTop, edge, modelContact: null, top: Math.max(top, 16) + PADH, status: null, grow: 1 };
 });
+if (DAY) {
+  const C = BLOCK, rim = C * 2;
+  const dressed = dressBoard(scene, { slots: M.slots, buses: M.buses || [], pads: padRects, toneOf: s => slotTone(s), kindOf: slotKind, block: C, padH: PADH,
+    board: { x: chipRect.x + rim, z: chipRect.z + rim, w: chipRect.w - rim * 2, d: chipRect.d - rim * 2 } });
+  const m4 = new THREE.Matrix4();
+  for (const t of dressed.traces) {
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wireOff, Math.max(1, t.cells.length));
+    t.cells.forEach((q, i) => { m4.makeScale(q.w, q.h, q.d); m4.setPosition(q.x, q.y, q.z); mesh.setMatrixAt(i, m4); });
+    mesh.count = t.cells.length; mesh.receiveShadow = true;
+    mesh.userData = { ends: t.ends, unit: C, path: t.path };
+    scene.add(mesh); busMeshes.push(mesh);
+  }
+  drawFloorplan(dressed.traces);
+}
+// The board drawn flat, like a die plan: every block links to its module page.
+function drawFloorplan(traces) {
+  const el = $('floorplan'); if (!el || data.realLayout) return;
+  const x0 = chipRect.x, z0 = chipRect.z, W = chipRect.w, H = chipRect.d, f = n => +n.toFixed(1);
+  const tex = (s) => {
+    const [x, z] = s.at, w = s.size[0], d = s.size[2], out = [];
+    if (s.group === 'memory') { for (let i = x + 6; i < x + w - 4; i += 6) out.push(`M${f(i)} ${z + 4}V${z + d - 4}`); for (let j = z + 6; j < z + d - 4; j += 6) out.push(`M${x + 4} ${f(j)}H${x + w - 4}`); }
+    else if (s.group === 'compute') { for (let j = z + 5; j < z + d - 3; j += 5) out.push(`M${x + 4} ${f(j)}H${x + w - 4}`); }
+    else if (s.group === 'control') { let seed = s.id.length * 977 + 13; const r = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+      for (let k = 0; k < (w * d) / 90; k++) { const a = x + 4 + r() * (w - 14), b = z + 4 + r() * (d - 12); const w2 = 3 + Math.floor(r() * 7), d2 = 2 + Math.floor(r() * 5); out.push(`M${f(a)} ${f(b)}h${w2}v${d2}h${-w2}Z`); } }
+    else { out.push(`M${x + 4} ${z + 4}H${x + w - 4}V${z + d - 4}H${x + 4}Z`); }
+    return out.join('');
+  };
+  const buses = traces.map(t => { const p = t.path; if (p.length < 2) return ''; return `<path class="fp-bus" d="M${p.map(([x, z]) => f(x + 0.5) + ' ' + f(z + 0.5)).join('L')}"/>`
+    + [p[0], p[p.length - 1]].map(([x, z]) => `<circle class="fp-via" cx="${f(x + 0.5)}" cy="${f(z + 0.5)}" r="2.2"/>`).join(''); }).join('');
+  const blocks = M.slots.map((s, i) => `<a href="part.html?id=${encodeURIComponent(s.id)}" style="--c:${partColor(s)}" aria-label="${D.esc(s.name)}">
+      <rect x="${s.at[0]}" y="${s.at[1]}" width="${s.size[0]}" height="${s.size[2]}"/><path class="fp-tex" d="${tex(s)}"/>
+      <text x="${s.at[0] + 4}" y="${s.at[1] + 10}">${D.esc(s.name)}</text><text class="fp-id" x="${s.at[0] + 4}" y="${s.at[1] + 18}">${String(i + 1).padStart(2, '0')}</text></a>`).join('');
+  const m = 10, marks = [[x0 - m, z0 - m], [x0 + W + m, z0 - m], [x0 - m, z0 + H + m], [x0 + W + m, z0 + H + m]].map(([x, z]) => `<path class="fp-mark" d="M${x - 6} ${z}h12M${x} ${z - 6}v12"/>`).join('');
+  const groups = (M.groups || []).map(g => `<dt>${D.esc(g.label)}</dt><dd>${{ memory: '格阵，一格一位', compute: '条带，一条一位', control: '零散的随机逻辑', path: '框线：板上的数据通路', io: '框线：对外的接口' }[g.id] || ''}</dd>`).join('');
+  el.innerHTML = `<svg viewBox="${x0 - 20} ${z0 - 20} ${W + 40} ${H + 44}" role="img" aria-label="整机平面图">
+    <rect class="fp-board" x="${x0}" y="${z0}" width="${W}" height="${H}"/>${buses}${blocks}${marks}
+    <text class="fp-cap" x="${x0}" y="${z0 + H + 16}">MC-CPU · 8-BIT · 平面图 · 点击任一模块查看详情</text></svg>
+    <div class="fp-note"><b>像看芯片的显微照片一样看它</b>铜线按模块之间真实的连接走线；每块的纹路提示它的结构。<dl>${groups}</dl></div>`;
+  el.hidden = false;
+}
 if (false) beacons(scene, M.slots.flatMap(s => [0.2,0.5,0.8].map(t => [s.at[0]+s.size[0]*t, PADH+1.1, s.at[1]+s.size[2]+1])), data.realLayout ? 5 : 2);
 $('loading').textContent = D.text('loadingBase');
 
@@ -756,8 +815,10 @@ const bounds = new THREE.Box3(new THREE.Vector3(minX - PAD, 0, minZ - PAD), new 
 // the world around it: clouds and a lit city far below, beacon beams, far islands
 const BEAMS = { clock: '#eef4ff', display: '#ffcf8a', ram: '#aeeef5' };
 // the real layout spreads the parts out: far islands stay small next to them
-const backdrop = makeBackdrop(scene, bounds, { narrow: isNarrow(), still: motion.matches, islandScale: data.realLayout ? 0.4 : 1,
-  beams: M.slots.filter(s => BEAMS[s.id]).map(s => ({ x: s.at[0] + s.size[0] / 2, y: PADH, z: s.at[1] + s.size[2] / 2, color: BEAMS[s.id] })) });
+const beamList = M.slots.filter(s => BEAMS[s.id]).map(s => ({ x: s.at[0] + s.size[0] / 2, y: PADH, z: s.at[1] + s.size[2] / 2, color: BEAMS[s.id] }));
+const backdrop = DAY
+  ? makeDayBackdrop(scene, bounds, { groundY: chip.userData.bottom, narrow: isNarrow(), still: motion.matches, beams: beamList })
+  : makeBackdrop(scene, bounds, { narrow: isNarrow(), still: motion.matches, islandScale: data.realLayout ? 0.4 : 1, beams: beamList });
 function overlayRects(clearance = 0) {
   const base = box.getBoundingClientRect();
   return [...box.querySelectorAll('.ex-tools > *')].map(el => {
@@ -812,24 +873,56 @@ function resize() {
 }
 
 /* ---------- hero view: a low, slow establishing shot ---------- */
-const heroFog = new THREE.Fog(0x5d5a83, 1, 2);
+const heroFog = new THREE.Fog(DAY ? 0xf1ebe2 : 0x5d5a83, 1, 2);
 let heroDist = 1000;
 const heroCenter = new THREE.Vector3();
 // Hero: a low, distant view of the whole machine, fitted into a target box on
 // screen (right of the headline on wide screens, under it on phones).
 let heroMoon = [0.36, 0.13];
-const heroEl = () => heroCam.aspect < 1 ? 0.5 : 0.27;
+// day: low enough that the horizon and sky open up above the machine
+const heroEl = () => DAY ? (heroCam.aspect < 1 ? 0.8 : 0.26) : heroCam.aspect < 1 ? 0.5 : 0.27;
 // phones look along the board's short side, so the machine fills more of the width
 const heroAz = () => Math.PI / 4 + (heroCam.aspect < 1 ? 0.5 : 0);
+// 2D convex hull (monotone chain) and point-in-hull, for keeping the hero machine off the words
+function convexHull(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function inHull(H, x, y) {
+  let s = 0;
+  for (let i = 0; i < H.length; i++) {
+    const a = H[i], b = H[(i + 1) % H.length], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (c && s && Math.sign(c) !== s) return false; if (c) s = Math.sign(c);
+  }
+  return H.length > 2;
+}
 function frameHero() {
   const w = heroBox.clientWidth || 1, h = heroBox.clientHeight || 1, aspect = w / h;
   heroCam.aspect = aspect; heroCam.clearViewOffset();
   bounds.getCenter(heroCenter); heroCenter.y = Math.min(8, maxHeight * 0.2);
   // target box in 0..1 screen units: [left, top, right, bottom]
   // (window.__heroTarget lets the share-image script frame the machine on its own)
-  const T = window.__heroTarget || (aspect >= 1.15 ? [0.38, 0.13, 0.98, 0.62] : aspect >= 1 ? [0.3, 0.16, 0.98, 0.56] : [-0.1, 0.44, 1.1, 0.92]);
+  let T = [...(window.__heroTarget || (DAY ? (aspect >= 1.15 ? [0.2, 0.3, 0.97, 0.94] : aspect >= 1 ? [0.2, 0.3, 0.97, 0.92] : [0.0, 0.29, 1.0, 0.87])
+    : aspect >= 1.15 ? [0.38, 0.13, 0.98, 0.62] : aspect >= 1 ? [0.3, 0.16, 0.98, 0.56] : [-0.1, 0.44, 1.1, 0.92]))];
+  // day: the words' line boxes, in 0..1 screen units, padded; the machine's outline must stay clear of them
+  const words = [];
+  if (DAY && !window.__heroTarget && !document.body.classList.contains('hero-band')) {
+    const copy = document.querySelector('.hero-copy'), hb = heroBox.getBoundingClientRect(), pad = 34;
+    const add = (rc) => { if (rc.width > 2 && rc.bottom > hb.top && rc.top < hb.bottom) words.push([(rc.left - hb.left - pad) / w, (rc.top - hb.top - pad) / h, (rc.right - hb.left + pad) / w, (rc.bottom - hb.top + pad) / h]); };
+    if (copy) {
+      // text lines only (a range over the whole block would also return each element's full-width box)
+      const walk = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT), range = document.createRange();
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.textContent.trim()) { range.selectNodeContents(n); for (const rc of range.getClientRects()) add(rc); }
+      for (const b of copy.querySelectorAll('.btn')) add(b.getBoundingClientRect());
+    }
+    // the size readout and the corner captions are words too
+    for (const el of document.querySelectorAll('header.hero .hud, header.hero .scroll-cue, header.hero .hero-cap')) { const rc = el.getBoundingClientRect(); if (rc.width && rc.height) add(rc); }
+  }
   const corners = [];
-  for (const x of [bounds.min.x, bounds.max.x]) for (const z of [bounds.min.z, bounds.max.z]) for (const y of [-10, maxHeight]) corners.push(new THREE.Vector3(x, y, z));
+  for (const x of [bounds.min.x, bounds.max.x]) for (const z of [bounds.min.z, bounds.max.z]) for (const y of [DAY ? chip.userData.bottom : -10, maxHeight]) corners.push(new THREE.Vector3(x, y, z));
   // the drift in aimHero swings the view a little; fit both ends of the swing
   const ext = () => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -840,21 +933,54 @@ function frameHero() {
     return [x0, x1, y0, y1];
   };
   const R = Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2;
-  heroDist = R * 3;
-  let e;
-  for (let i = 0; i < 6; i++) {
+  const fit = () => {
+    heroCam.clearViewOffset();
+    heroDist = R * 3;
+    let e;
+    for (let i = 0; i < 6; i++) {
+      e = ext();
+      const f = Math.max((e[1] - e[0]) / 2 / (T[2] - T[0]), (e[3] - e[2]) / 2 / (T[3] - T[1]));
+      heroDist *= f;
+    }
     e = ext();
-    const f = Math.max((e[1] - e[0]) / 2 / (T[2] - T[0]), (e[3] - e[2]) / 2 / (T[3] - T[1]));
-    heroDist *= f;
+    // shift the picture so the fitted box lands on the target box
+    const cx = ((e[0] + e[1]) / 2 + 1) / 2 * w, cy = (1 - (e[2] + e[3]) / 2) / 2 * h;
+    heroCam.setViewOffset(w, h, cx - (T[0] + T[2]) / 2 * w, cy - (T[1] + T[3]) / 2 * h, w, h);
+    heroCam.updateProjectionMatrix();
+    return e;
+  };
+  // does the machine's outline (board corners and the tallest point over them, across the drift) cross a line of words?
+  const hits = () => {
+    const pts = [];
+    for (const k of [-1, 0, 1]) {
+      aimAt(heroAz() + k * 0.07, heroEl()); heroCam.updateMatrixWorld();
+      for (const c of corners) { const p = c.clone().project(heroCam); pts.push([(p.x + 1) / 2, (1 - p.y) / 2]); }
+    }
+    const hull = convexHull(pts);
+    for (const [l, t, r, b] of words) for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++) if (inHull(hull, l + (r - l) * i / 8, t + (b - t) * j / 4)) return true;
+    return false;
+  };
+  const e0 = fit();
+  // phones: the machine is width-bound, so lift it to the top of its box, right under the words
+  if (aspect < 1) { T[3] = Math.min(T[3], T[1] + (e0[3] - e0[2]) / 2 + 0.01); fit(); }
+  if (words.length) {
+    // the box may reach in beside the words; pull it back only as far as the outline needs to clear them.
+    // On wide screens also try the box a little higher or lower (the board's side corner can then pass
+    // beside the short headline lines instead of the long lede) and keep whichever gives the biggest machine.
+    const T0 = T.slice(), tries = aspect >= 1 ? [0, 0.04, 0.08, 0.12, -0.08] : [0];
+    let best = null;
+    for (const dy of tries) {
+      T = [T0[0], Math.max(0.1, T0[1] + dy), T0[2], Math.min(1.02, T0[3] + dy)];
+      fit();
+      for (let n = 0; n < 40 && hits(); n++) { if (aspect >= 1) T[0] += 0.01; else T[1] += 0.01; fit(); }
+      if (!best || heroDist < best.d * 0.995) best = { d: heroDist, T: T.slice() };
+    }
+    T = best.T; fit();
   }
-  e = ext();
-  // shift the picture so the fitted box lands on the target box
-  const cx = ((e[0] + e[1]) / 2 + 1) / 2 * w, cy = (1 - (e[2] + e[3]) / 2) / 2 * h;
-  heroCam.setViewOffset(w, h, cx - (T[0] + T[2]) / 2 * w, cy - (T[1] + T[3]) / 2 * h, w, h);
-  heroFog.near = heroDist * 0.7; heroFog.far = heroDist * 2.4;
+  heroFog.near = heroDist * (DAY ? 0.9 : 0.7); heroFog.far = heroDist * (DAY ? 8 : 2.4);
   heroCam.near = Math.max(1, heroDist * 0.05); heroCam.far = heroDist * 14;
   heroCam.updateProjectionMatrix();
-  heroMoon = aspect >= 1 ? [0.36, 0.13] : [0.78, 0.06];
+  heroMoon = DAY ? (aspect >= 1 ? [0.47, 0.05] : [0.78, 0.04]) : aspect >= 1 ? [0.36, 0.13] : [0.78, 0.06];
 }
 function aimAt(az, el) {
   heroCam.position.set(heroCenter.x + heroDist * Math.cos(el) * Math.cos(az), heroCenter.y + heroDist * Math.sin(el), heroCenter.z + heroDist * Math.cos(el) * Math.sin(az));
@@ -864,8 +990,9 @@ function aimHero(now) {
   aimAt(heroAz() + (motion.matches ? 0 : 0.07 * Math.sin(now / 16000)), heroEl() + (motion.matches ? 0 : 0.012 * Math.sin(now / 23000)));
 }
 function draw(now) {
-  backdrop.far.visible = where === 'hero';
-  if (where === 'hero') { aimHero(now); scene.fog = heroFog; renderer.toneMappingExposure = 0.98; }
+  backdrop.far.visible = where === 'hero' || DAY; // day: the chip stands on the plain in the explorer too
+  if (backdrop.clouds) backdrop.clouds.visible = where === 'hero' && heroCam.aspect >= 1; // views from high up (explorer, phones): no cloud slabs over the modules
+  if (where === 'hero') { aimHero(now); scene.fog = heroFog; renderer.toneMappingExposure = DAY ? 1.0 : 0.98; }
   else { scene.fog = null; renderer.toneMappingExposure = 1.05; }
   stage.render();
 }
@@ -947,6 +1074,8 @@ function tick(now = 0) {
   }
 }
 window.addEventListener('resize', resize);
+// the headline's web font changes its line widths: fit the hero machine again once fonts are in
+document.fonts?.ready.then(() => resize());
 renderPage();
 applyState(false);
 resize();
@@ -999,5 +1128,7 @@ async function loadModels() {
   if (!data.realLayout) console.table(window.__slotHeights);
   resize();
   window.__machineAllModels = performance.now();
+  // the live scene is complete: let the still poster fade away
+  requestAnimationFrame(() => requestAnimationFrame(() => $('heroPoster')?.classList.add('gone')));
 }
 loadModels();

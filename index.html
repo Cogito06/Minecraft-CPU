@@ -11,6 +11,12 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="app/style.css">
 <link rel="stylesheet" href="app/grand.css">
+<link rel="stylesheet" href="app/day.css">
+<script>try{var q=new URLSearchParams(location.search).get("theme"),s=localStorage.getItem("mc-theme");document.documentElement.dataset.theme=(q||s)==="dark"?"dark":"day"}catch(e){document.documentElement.dataset.theme="day"}</script>
+
+<link rel="preload" as="image" href="poster-d.jpg" media="(min-width: 761px)" fetchpriority="high">
+<link rel="preload" as="image" href="poster-m.jpg" media="(max-width: 760px)" fetchpriority="high">
+<script type="module" src="app/theme.js"></script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="vendor/pako_inflate.min.js"></script>
 <script type="module" src="app/metadata.js"></script>
@@ -19,11 +25,11 @@
 <nav class="topnav" id="topnav">
   <a class="brand" href="#top"><img src="favicon.svg" alt="">MINECRAFT CPU</a>
   <div class="links"><a href="#scale">规模</a><a href="#results">验证</a><a href="#machine">架构</a><a href="#story">日志</a><a href="#join">参与</a></div>
-  <a class="gh" href="https://github.com/Cogito06/Minecraft-CPU" rel="noopener">GitHub</a>
+  <button class="theme-toggle" id="themeToggle" type="button"></button><a class="gh" href="https://github.com/Cogito06/Minecraft-CPU" rel="noopener">GitHub</a>
 </nav>
 
 <header class="hero" id="top">
-  <div class="hero-view" id="heroBox"><canvas class="freeze" id="heroFreeze" aria-hidden="true"></canvas></div>
+  <div class="hero-view" id="heroBox"><canvas class="freeze" id="heroFreeze" aria-hidden="true"></canvas><picture class="poster-pic"><source media="(max-width: 760px)" srcset="poster-m.jpg"><img class="hero-poster" id="heroPoster" src="poster-d.jpg" alt="" fetchpriority="high" decoding="async"></picture></div>
   <div class="hero-shade" aria-hidden="true"></div>
   <div class="hero-copy">
     <p class="eyebrow">原版 Minecraft · 红石 · 8 位</p>
@@ -53,6 +59,7 @@
   <div class="wrap">
     <p class="sec-no">02 · 架构</p>
     <div class="sec-head"><h2>十五个模块，一台机器</h2><p>每个模块各占一块地，由信号线相连。拖动旋转，滚轮缩放，点选任一模块，查看它的职责、建造者与实测数据。</p></div>
+    <div class="floorplan" id="floorplan" hidden></div>
   </div>
   <div class="explore wrap-wide">
     <div class="stage-col">

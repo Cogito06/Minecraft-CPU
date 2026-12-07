@@ -1,6 +1,6 @@
 {
   "slot_id": "decoder",
-  "run_id": "decoder-v03-live-1206-01",
+  "run_id": "decoder-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 110,
@@ -54,14 +54,14 @@
     "FAULT": 8,
     "DEC": 8
   },
-  "artifact_sha256": "2480c65cbc4395b348120fe0842b25a1669971453f72a1cfcd384e08a998edd1",
+  "artifact_sha256": "ff5a9a2e647df2787c436441b0a65bb11d4f84c3b6e4f2afa2c22f3c509b7ec6",
   "block_count": 122452,
   "size": [
     264,
     13,
     1124
   ],
-  "ran_at": "2026-12-06T06:33:40.415958Z",
+  "ran_at": "2026-12-07T03:36:14.208290Z",
   "gates": [
     {
       "name": "profile_box",

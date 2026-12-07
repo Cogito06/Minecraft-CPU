@@ -6,6 +6,10 @@
 <title>Minecraft CPU 里程碑</title>
 <link rel="stylesheet" href="app/style.css">
 <link rel="stylesheet" href="app/grand.css">
+<link rel="stylesheet" href="app/day.css">
+<script>try{var q=new URLSearchParams(location.search).get("theme"),s=localStorage.getItem("mc-theme");document.documentElement.dataset.theme=(q||s)==="dark"?"dark":"day"}catch(e){document.documentElement.dataset.theme="day"}</script>
+
+<script type="module" src="app/theme.js"></script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="vendor/pako_inflate.min.js"></script>
 <script type="module" src="app/metadata.js"></script>
@@ -14,7 +18,7 @@
 <nav class="topnav solid" id="topnav">
   <a class="brand" href="index.html"><img src="favicon.svg" alt="">MINECRAFT CPU</a>
   <div class="links"><a href="index.html#results">验证</a><a href="index.html#machine">架构</a><a href="index.html#story">日志</a><a href="index.html#join">参与</a></div>
-  <a class="gh" href="https://github.com/Cogito06/Minecraft-CPU" rel="noopener">GitHub</a>
+  <button class="theme-toggle" id="themeToggle" type="button"></button><a class="gh" href="https://github.com/Cogito06/Minecraft-CPU" rel="noopener">GitHub</a>
 </nav>
 
 <article class="ms" id="ms"><p class="crumb">正在加载…</p></article>

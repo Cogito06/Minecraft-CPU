@@ -1,4 +1,6 @@
-import { makeIsland, islandUnit } from './world.js';
+import { makeIsland, islandUnit, chipBase } from './world.js';
+import { DAY } from './theme.js';
+import { makeDayBackdrop } from './dayscape.js';
 import { motion, slateTexture, signalLight, beacons } from './night.js';
 import { THREE, blockColor, loadSchem, buildModule, makeIsoCamera, frame, frameProjected, addLights, project, makeStage, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
@@ -120,7 +122,13 @@ function viewer(el, { lit, marks, bg } = {}) {
   addLights(scene, true);
   // the part sits on its own small floating island, like the homepage
   const unit = islandUnit(schem.w + 8, schem.d + 8);
-  makeIsland(scene, [{ x: -4, z: -4, w: schem.w + 8, d: schem.d + 8 }], { unit, top: blockColor(data.machine.wire_block) || null });
+  if (DAY) {
+    const chip = chipBase(scene, { x: -6, z: -6, w: schem.w + 12, d: schem.d + 12 }, { unit, block: 1, label: 'MC-CPU · ' + (slot?.id || '').toUpperCase(), sub: `${schem.w} × ${schem.d}` });
+    // the same block plain as the homepage, without the far ranges or clouds (this camera has no perspective)
+    const land = makeDayBackdrop(scene, new THREE.Box3(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(schem.w + 6, 1, schem.d + 6)), { groundY: chip.userData.bottom, narrow: true, still: true, horizon: false, block: 1 });
+    land.clouds.visible = false;
+  }
+  else makeIsland(scene, [{ x: -4, z: -4, w: schem.w + 8, d: schem.d + 8 }], { unit, top: blockColor(data.machine.wire_block) || null });
   if (false) beacons(scene, [0.15,0.38,0.62,0.85].map(t => [schem.w*t,1,schem.d+1]), Math.max(1, Math.min(schem.w,schem.d)/35));
   const controls = new OrbitControls(cam, renderer.domElement);
   controls.enableDamping = !motion.matches; controls.enablePan = false; controls.minZoom = 0.6; controls.maxZoom = 6;

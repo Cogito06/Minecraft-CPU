@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { tex as px } from './pixel.js';
 import { blockMaterial } from './blocks.js';
+import { DAY } from './theme.js';
 import { EffectComposer } from '../vendor/post/EffectComposer.js';
 import { RenderPass } from '../vendor/post/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/post/UnrealBloomPass.js';
@@ -535,7 +536,7 @@ export function frame(cam, controls, box, aspect, margin = 1.15, offset = [0, 0]
   const half = r * margin;
   cam.left = -half * aspect; cam.right = half * aspect; cam.top = half; cam.bottom = -half;
   cam.zoom = 1;
-  const dir = new THREE.Vector3(1, 0.95, 1).normalize();
+  const dir = new THREE.Vector3(...(cam.userData.dir || [1, 0.95, 1])).normalize();
   c.x += offset[0] * half; c.z += offset[1] * half;
   cam.position.copy(c).addScaledVector(dir, 2000);
   cam.lookAt(c);
@@ -556,15 +557,18 @@ export function frameProjected(cam, controls, box, aspect, direction = [1,0.95,1
 }
 
 // Two skies, same code: blue-hour dusk by default, ?sky=moon for the darker night.
-export const SKY_MODE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sky') === 'moon') ? 'moon' : 'dusk';
+export const SKY_MODE = DAY ? 'day' : (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sky') === 'moon') ? 'moon' : 'dusk';
 const SKY = {
   moon: { stops: ['#1c2747', '#2e3e63', '#4b5b82'], warm: 'rgba(240,170,120,.22)', hills: ['#3a4769', '#2b3655'], hemi: [0xb8c8ff, 0x2a3350, 1.6], sun: [0xe4e9ff, 1.8], d2: 0x7fb6d8 },
+  // morning: clear blue overhead, warm haze at the horizon, a low sun
+  day: { stops: ['#6aa6dc', '#b7d6ee', '#f3ede3'], warm: 'rgba(255,214,160,.55)', hills: ['#b7c0c6', '#a3aeb2'], hemi: [0xd4e6ff, 0xcbb28c, 1.15], sun: [0xffd6a8, 3.1], d2: 0xbfd4ee },
   dusk: { stops: ['#1c2349', '#3f4276', '#b48d96'], warm: 'rgba(255,186,140,.34)', hills: ['#4d4c7a', '#423f6c'], hemi: [0xd6d8ff, 0x5c5a7c, 1.25], sun: [0xffe2c8, 2.7], d2: 0x9fb6e0 },
 }[SKY_MODE];
 
 export function addLights(scene, night = false, shadowBox = null) {
-  scene.add(new THREE.HemisphereLight(night ? SKY.hemi[0] : 0xf2f7ff, night ? SKY.hemi[1] : 0x5f6f80, night ? SKY.hemi[2] : 0.95));
-  const d = new THREE.DirectionalLight(night ? SKY.sun[0] : 0xfff6e8, night ? SKY.sun[1] : 2.3);
+  const lit = night || DAY; // the day and night palettes both live in SKY
+  scene.add(new THREE.HemisphereLight(lit ? SKY.hemi[0] : 0xf2f7ff, lit ? SKY.hemi[1] : 0x5f6f80, lit ? SKY.hemi[2] : 0.95));
+  const d = new THREE.DirectionalLight(lit ? SKY.sun[0] : 0xfff6e8, lit ? SKY.sun[1] : 2.3);
   const tgt = new THREE.Object3D(); scene.add(tgt);
   if (shadowBox) {
     const c = shadowBox.getCenter(new THREE.Vector3()), s = shadowBox.getSize(new THREE.Vector3());
@@ -575,12 +579,13 @@ export function addLights(scene, night = false, shadowBox = null) {
     Object.assign(d.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: Math.max(s.x, s.z) * 3 });
     d.shadow.mapSize.set(4096, 4096);
     d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6;
-  } else d.position.set(-300, 900, 450);
+  } else if (DAY) d.position.set(-700, 520, 260); // low morning sun from the left
+  else d.position.set(-300, 900, 450);
   d.target = tgt;
   scene.add(d);
-  const fill = new THREE.DirectionalLight(0xc5d8e1, 0.65);
+  const fill = new THREE.DirectionalLight(DAY ? 0xbcd2ec : 0xc5d8e1, DAY ? 0.55 : 0.65);
   fill.position.set(350, 650, 700); scene.add(fill);
-  const d2 = new THREE.DirectionalLight(night ? SKY.d2 : 0x60e7e3, 0.5);
+  const d2 = new THREE.DirectionalLight(lit ? SKY.d2 : 0x60e7e3, DAY ? 0.35 : 0.5);
   d2.position.set(600, 300, -200);
   scene.add(d2);
 }
@@ -598,6 +603,7 @@ export function makeStage(canvas, { bloom = true } = {}) {
   let skyOn = false, skyW = canvas.clientWidth || 1024, skyH = canvas.clientHeight || 768;
   let moonAt = [0.56, 0.07];
   const paintSky = () => {
+    if (DAY) return paintDay();
     const W = Math.max(64, Math.round(skyW / 2)), H = Math.max(64, Math.round(skyH / 2));
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
@@ -658,6 +664,66 @@ export function makeStage(canvas, { bloom = true } = {}) {
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    scene.background?.dispose?.(); scene.background = t;
+  };
+  // Morning: a clear sky going warm and hazy towards the horizon, a low square
+  // sun with a wide soft glow and faint rays, flat-bottomed block clouds, and
+  // ranges of far mountains fading into the haze.
+  const paintDay = () => {
+    const W = Math.max(64, Math.round(skyW / 2)), H = Math.max(64, Math.round(skyH / 2));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, SKY.stops[0]); gr.addColorStop(0.42, SKY.stops[1]); gr.addColorStop(0.8, SKY.stops[2]); gr.addColorStop(1, '#f6efe4');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const sx = W * moonAt[0], sy = H * moonAt[1], m = Math.max(10, Math.round(Math.min(W, H) * 0.05));
+    // the sun's glow spreads wide and warms the whole side of the sky
+    for (const [r, a] of [[2.4, 0.85], [7, 0.45], [20, 0.26]]) {
+      const glow = g.createRadialGradient(sx, sy, m * 0.3, sx, sy, m * r);
+      glow.addColorStop(0, `rgba(255,248,232,${a})`); glow.addColorStop(0.45, `rgba(255,242,222,${a * 0.35})`); glow.addColorStop(1, 'rgba(255,240,215,0)');
+      g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    }
+    // faint rays fanning down from the sun
+    g.save(); g.globalCompositeOperation = 'lighter';
+    let seed = 11; const rand = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+    for (let i = 0; i < 9; i++) {
+      const a0 = 0.25 + i * 0.17 + rand() * 0.08, w = 0.025 + rand() * 0.04, L = Math.hypot(W, H);
+      const ray = g.createLinearGradient(sx, sy, sx + Math.cos(a0) * L, sy + Math.sin(a0) * L);
+      ray.addColorStop(0, 'rgba(255,230,190,.10)'); ray.addColorStop(1, 'rgba(255,230,190,0)');
+      g.fillStyle = ray; g.beginPath(); g.moveTo(sx, sy);
+      g.lineTo(sx + Math.cos(a0 - w) * L, sy + Math.sin(a0 - w) * L); g.lineTo(sx + Math.cos(a0 + w) * L, sy + Math.sin(a0 + w) * L); g.fill();
+    }
+    g.restore();
+    g.fillStyle = '#fff8ea'; g.fillRect(Math.round(sx - m / 2), Math.round(sy - m / 2), m, m);
+    // flat block clouds: stepped banks, lit on top, a little darker underneath
+    const step = Math.max(3, Math.round(W / 160));
+    for (let k = 0; k < 14; k++) {
+      const cw = (0.05 + rand() * 0.14) * W, cx = rand() * W, cy = (0.08 + rand() * 0.38) * H, ch = step * (1 + Math.floor(rand() * 3));
+      const far = cy / H; // lower clouds are further away: smaller and hazier
+      g.globalAlpha = 0.35 + (1 - far) * 0.4;
+      for (let x = 0; x < cw; x += step) {
+        const t = x / cw, bump = Math.floor(Math.sin(t * Math.PI) * 2.2 + rand() * 0.8) * step;
+        g.fillStyle = '#fbf6ee'; g.fillRect(Math.round((cx + x) / step) * step, Math.round(cy / step) * step - bump, step, ch + bump);
+        g.fillStyle = 'rgba(196,200,212,.55)'; g.fillRect(Math.round((cx + x) / step) * step, Math.round(cy / step) * step + ch - step, step, step);
+      }
+    }
+    g.globalAlpha = 1;
+    // far ranges: stepped ridges, lighter and bluer the further they are
+    const ranges = [['#d3e1ea', 0.74, 0.04], ['#c6d7e1', 0.79, 0.05], ['#b9ccd6', 0.84, 0.04]];
+    ranges.forEach(([col, base, amp], layer) => {
+      const st = Math.max(3, Math.round(W / 180));
+      g.fillStyle = col;
+      for (let x = 0; x < W; x += st) {
+        const u = x / W, y = Math.floor((base + Math.sin(u * 7.1 + layer * 2.3) * amp * 0.5 + Math.sin(u * 17.3 + layer) * amp * 0.3 + Math.abs(Math.sin(u * 3.1 + layer)) * -amp) * H / st) * st;
+        g.fillRect(x, y, st, H - y);
+      }
+      // haze settling over the foot of each range
+      const hz = g.createLinearGradient(0, H * (base - amp), 0, H);
+      hz.addColorStop(0, 'rgba(246,239,228,0)'); hz.addColorStop(1, 'rgba(246,239,228,.7)');
+      g.fillStyle = hz; g.fillRect(0, H * (base - amp * 2), W, H);
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
     scene.background?.dispose?.(); scene.background = t;
   };
   const stage = {
