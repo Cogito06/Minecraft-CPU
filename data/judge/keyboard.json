@@ -1,6 +1,6 @@
 {
   "slot_id": "keyboard",
-  "run_id": "keyboard-sprint-1205-1452",
+  "run_id": "keyboard-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 58,
@@ -22,14 +22,14 @@
     "PENDING": 2,
     "READY": 2
   },
-  "artifact_sha256": "f349d7bf9577ea0b3bff136969b8ef0d628f55067720d3ace593ad0471163d7e",
+  "artifact_sha256": "72a1ac97f02a76f06694107c0e1fbc2272b636b30ed7f96b7e3437da4ffc1c97",
   "block_count": 64701,
   "size": [
     320,
     10,
     1026
   ],
-  "ran_at": "2026-12-05T08:06:09.285013Z",
+  "ran_at": "2026-12-07T00:01:40.987809Z",
   "gates": [
     {
       "name": "profile_box",

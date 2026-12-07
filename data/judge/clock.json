@@ -1,6 +1,6 @@
 {
   "slot_id": "clock",
-  "run_id": "clock-live-20261206-01",
+  "run_id": "clock-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 21,
@@ -18,14 +18,14 @@
   "budget_rt": {
     "F0": 16
   },
-  "artifact_sha256": "b376b42c5b33893e885c7597559500b6243d6bd7d748c050780f689c9aa32094",
+  "artifact_sha256": "6fcf215554edf2838ff783170d843b14f8483d7f425cf6426151c1f26d37969f",
   "block_count": 12110,
   "size": [
     220,
     100,
     112
   ],
-  "ran_at": "2026-12-05T17:17:50.220661Z",
+  "ran_at": "2026-12-06T23:28:15.593683Z",
   "gates": [
     {
       "name": "profile_box",

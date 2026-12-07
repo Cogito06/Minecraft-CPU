@@ -1,6 +1,6 @@
 {
   "slot_id": "rom",
-  "run_id": "rom-sprint-1205-0048",
+  "run_id": "rom-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 64,
@@ -18,14 +18,14 @@
   "budget_rt": {
     "WORD": 16
   },
-  "artifact_sha256": "1809ff8faa1c37671de38adbd3ab3689a18e92176ef74bfb7316b14748b282c7",
+  "artifact_sha256": "6f3ee6703a7ae955a806e0679a8153d3581513e319e6c0ee44e7d9d45fc46247",
   "block_count": 86488,
   "size": [
     132,
     66,
     288
   ],
-  "ran_at": "2026-12-04T18:06:13.847889Z",
+  "ran_at": "2026-12-07T00:08:57.588429Z",
   "gates": [
     {
       "name": "profile_box",

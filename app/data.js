@@ -1,5 +1,5 @@
 import { configureSite, site, text, programGoal, loadMachine } from './site.js';
-export { site, text, programName, applyPageMetadata } from './site.js';
+export { site, text, programName, programGoal, applyPageMetadata } from './site.js';
 
 // Load the page data and work out the state of every part at a given moment.
 
@@ -162,15 +162,15 @@ export function stateAt(data, t = Infinity) {
 export const solid = (st) => st === 'pass' || st === 'integrated';
 
 export function statusText(s) {
-  if (!s) return '还没实测';
-  if (s.untested && s.status !== 'integrated') return '还没实测';
+  if (!s) return '尚未实测';
+  if (s.untested && s.status !== 'integrated') return '尚未实测';
   if (s.provisional && (s.status === 'pass' || s.status === 'precheck')) return '实测通过';
   switch (s.status) {
-    case 'integrated': return '已装进整机';
+    case 'integrated': return '已并入整机';
     case 'pass': return '测试通过';
-    case 'precheck': return '预检通过 · 等装机';
-    case 'claimed': return `${s.builders.size} 人在搭`;
-    default: return '等你来 · 认领';
+    case 'precheck': return '预检通过 · 待并入';
+    case 'claimed': return `${s.builders.size} 人建造中`;
+    default: return '待认领';
   }
 }
 

@@ -12,12 +12,12 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
 BOARD = {
-    'board_run': ('运行控制', [448, 0], '分发启动和复位信号，控制机器运行。'),
-    'board_phases': ('相位分发', [448, 96], '把八个相位信号送到各个零件。'),
-    'board_operand': ('操作数通路', [448, 192], '选择内存、立即数或键盘作为运算输入。'),
-    'board_result': ('结果通路', [448, 288], '选择加减、逻辑或移位的结果。'),
+    'board_run': ('运行控制', [448, 0], '分发启动与复位信号，控制整机运行。'),
+    'board_phases': ('相位分发', [448, 96], '将八个相位信号分发至各模块。'),
+    'board_operand': ('操作数通路', [448, 192], '在内存、立即数与键盘之间选择运算输入。'),
+    'board_result': ('结果通路', [448, 288], '在加减、逻辑与移位结果之间选择输出。'),
 }
-WAITING = '还没在整机上跑通'
+WAITING = '尚未在整机上运行'
 
 
 def read_json(path):
@@ -110,20 +110,27 @@ def model_blocks(path):
     blocks = root['Blocks']
     palette = {int(v): k.split('[', 1)[0] for k, v in blocks['Palette'].items()}
     air = {'minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'}
-    value = shift = count = entries = 0
-    for byte in blocks['Data']:
-        byte = int(byte) & 255
-        value |= (byte & 127) << shift
-        if byte & 128:
-            shift += 7
-            if shift > 28:
-                raise ValueError(f'{path}: 无效的方块 VarInt')
-            continue
-        count += palette[value] not in air
-        entries += 1
-        value = shift = 0
-    if shift or entries != int(root['Width']) * int(root['Height']) * int(root['Length']):
+    import numpy as np
+    data = np.asarray(blocks['Data']).view(np.uint8)
+    air_ids = [v for v, name in palette.items() if name in air]
+    if len(palette) <= 128:  # every index fits in one VarInt byte: just tally the bytes
+        if int(root['Width']) * int(root['Height']) * int(root['Length']) != data.size:
+            raise ValueError(f'{path}: 方块数组尺寸不符')
+        tally = np.bincount(data, minlength=256)
+        if tally[128:].any():
+            raise ValueError(f'{path}: 无效的方块 VarInt')
+        return int(data.size - sum(int(tally[v]) for v in air_ids))
+    ends = np.flatnonzero((data & 128) == 0)  # VarInt: the last byte of each value has no high bit
+    if data.size and (ends.size == 0 or ends[-1] != data.size - 1):
+        raise ValueError(f'{path}: 无效的方块 VarInt')
+    starts = np.concatenate(([0], ends[:-1] + 1)) if ends.size else ends
+    if ends.size and (ends - starts).max() > 4:
+        raise ValueError(f'{path}: 无效的方块 VarInt')
+    if ends.size != int(root['Width']) * int(root['Height']) * int(root['Length']):
         raise ValueError(f'{path}: 方块数组尺寸不符')
+    pos = np.arange(data.size) - np.repeat(starts, ends - starts + 1)
+    values = np.add.reduceat((data & 127).astype(np.int64) << (7 * pos), starts) if ends.size else ends
+    count = int(values.size - np.isin(values, air_ids).sum())
     return count
 
 
@@ -175,6 +182,22 @@ def update_machine(machine, layout, events):
             phase.setdefault('planned', False)
     for goal in machine.get('goals', []):
         goal['needs'] = list(dict.fromkeys(goal['needs'] + list(BOARD)))
+
+
+def last_verdict(runs, judge):
+    """A dry run (nothing executed) is not a verdict: fall back to the newest run
+    that actually ran cases, so a module never loses its last real result."""
+    if judge is None or (judge.get('status') != 'DRY_RUN' and judge.get('cases_run', 1)):
+        return judge
+    real = []
+    for summary in runs.glob('*/summary.json'):
+        try:
+            run = read_json(summary)
+        except (OSError, ValueError):
+            continue
+        if isinstance(run, dict) and run.get('status') not in (None, 'DRY_RUN') and run.get('cases_run', 1):
+            real.append((iso_instant(run.get('ran_at')) or datetime.min.replace(tzinfo=timezone.utc), run))
+    return max(real, key=lambda r: r[0])[1] if real else judge
 
 
 def iso_instant(value):
@@ -229,15 +252,15 @@ def program_date(event):
 
 def update_milestones(out, events):
     texts = {
-        'mul': ('用循环计算 6×7', '把 6 累加 7 次，目标是让 A 寄存器得到 42。可以在下方回放程序，观察内存和寄存器怎样变化。',
-                ['这台机器用加法和跳转实现乘法：每转一圈加一个 6，直到乘数减到 0。', '整机运行需要时钟、控制、存储和运算通路共同配合。'],
-                ['RAM[0] 放 6，RAM[1] 放 7，RAM[2] 保存累加结果。', '下方回放展示程序逐条执行的过程，整机结果以实际运行记录为准。']),
-        'fact': ('用同一套零件计算 5!', '这段程序通过嵌套循环计算 1×2×3×4×5，目标结果是 120。可以在下方回放程序。',
-                 ['换一段程序，就能让同一套运算和存储零件处理另一种计算。'],
-                 ['外层从 5 数到 1，内层用重复加法实现乘法。', '回放中可以观察计数器、临时和与结果的变化。']),
-        'calc': ('计算器：把结果送到数码管', '这段程序把 12+34 的结果拆成十位和个位，演示怎样把数字送到显示通路。可以在下方回放程序。',
-                 ['键盘和数码管让人可以输入算式、读取十进制结果。'],
-                 ['程序反复减去 10，记录十位，剩下的数就是个位。', '这段回放展示显示转换；完整的按键和四则运算还需要整机验证。']),
+        'mul': ('以循环计算 6×7', '将 6 累加 7 次，使 A 寄存器得到 42。下方可逐步回放程序，观察内存与寄存器的变化。',
+                ['机器以加法与跳转实现乘法：每轮累加一个 6，直至乘数减为 0。', '整机运行依赖时钟、控制、存储与运算通路的协同。'],
+                ['RAM[0] 存 6，RAM[1] 存 7，RAM[2] 保存累加结果。', '下方回放展示程序的逐条执行，整机结果以实际运行记录为准。']),
+        'fact': ('以同一组模块计算 5!', '程序以嵌套循环计算 1×2×3×4×5，目标结果为 120。下方可逐步回放。',
+                 ['更换程序，同一组运算与存储模块即可完成另一种计算。'],
+                 ['外层由 5 递减至 1，内层以重复加法实现乘法。', '回放中可观察计数器、临时和与结果的变化。']),
+        'calc': ('计算器：把结果送到数码管', '程序将 12+34 的结果拆为十位与个位，送入显示通路。下方可逐步回放。',
+                 ['键盘与数码管用于输入算式、读取十进制结果。'],
+                 ['程序反复减去 10 以得到十位，余数即为个位。', '此回放展示显示转换；完整的按键与四则运算尚待整机验证。']),
     }
     for gid, text in texts.items():
         path = out / 'data/milestones' / f'{gid}.json'
@@ -245,12 +268,38 @@ def update_milestones(out, events):
         milestone = read_json(source)
         completed = [e for e in events if hardware_program(e) and e['detail']['program'] == gid]
         latest = completed[-1] if completed else None
-        milestone.update(status='已在整机上跑通' if latest else WAITING,
+        milestone.update(status='已在整机上运行通过' if latest else WAITING,
                          completed=bool(latest), date=program_date(latest) if latest else None,
                          hardware_run=latest, authors=[])
         # Preserve program, RAM, watch, readout and ladder for the JS replay.
         milestone['title'], milestone['lede'], milestone['why'], milestone['how'] = text
         write_json(path, milestone)
+
+
+def schem_size(path):
+    """Width × height × length of a schematic, in blocks."""
+    import nbtlib
+    root = nbtlib.load(str(path))
+    root = root.get('Schematic', root)
+    return [int(root['Width']), int(root['Height']), int(root['Length'])]
+
+
+def whole_machine(repo):
+    """Size of the whole assembled machine, from its exported schematic and offline audit."""
+    info = {}
+    schem, audit = repo / 'machine.schem', repo / 'machine.offline-check.json'
+    if schem.is_file():
+        try:
+            info['blocks'] = model_blocks(schem)
+            info['size'] = schem_size(schem)
+        except Exception as e:  # an unreadable export just leaves the number out
+            print(f'整机方块数读不出来：{e}')
+    if audit.is_file():
+        c = read_json(audit).get('connectivity', {})
+        if c.get('sink_bits') is not None:
+            info['signal_lines'] = c['sink_bits']
+            info['signal_lines_connected'] = c.get('connected_isolated_sink_bits')
+    return info
 
 
 def sync(repo, out, clean=False):
@@ -272,7 +321,7 @@ def sync(repo, out, clean=False):
     for slot in machine['slots']:
         sid = slot['id']
         latest = repo / 'runs' / sid / 'latest.json'
-        judge = read_json(latest) if latest.exists() else None
+        judge = last_verdict(repo / 'runs' / sid, read_json(latest) if latest.exists() else None)
         model = out / 'models' / f'{sid}.schem'
         # Withdraw stale data even without --clean, including old b64 variants.
         model.unlink(missing_ok=True)
@@ -323,7 +372,8 @@ def sync(repo, out, clean=False):
         ''.join(json.dumps(e, ensure_ascii=False) + '\n' for e in events), encoding='utf-8', newline='\n')
     update_milestones(out, events)
     write_json(out / 'data/index.json', {
-        'slots': index, 'generated_at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')})
+        'slots': index, 'machine': whole_machine(repo),
+        'generated_at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')})
     print(f'同步完成：{len(index)} 槽；judge {sum(v["judge"] for v in index.values())}；'
           f'模型 {sum(v["model"] for v in index.values())}（provisional {provisional_count}）；'
           f'报告 {sum(v["report"] for v in index.values())}')

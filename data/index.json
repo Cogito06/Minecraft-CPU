@@ -64,7 +64,7 @@
       "judge": true,
       "model": true,
       "report": false,
-      "model_blocks": 60016
+      "model_blocks": 93912
     },
     "board_run": {
       "judge": true,
@@ -91,5 +91,15 @@
       "model_blocks": 35149
     }
   },
-  "generated_at": "2026-12-06T14:42:27.668027Z"
+  "machine": {
+    "blocks": 1034467,
+    "size": [
+      2560,
+      192,
+      2048
+    ],
+    "signal_lines": 239,
+    "signal_lines_connected": 239
+  },
+  "generated_at": "2026-12-07T02:06:51.920005Z"
 }

@@ -1,6 +1,8 @@
 import { motion, slotColors, slateTexture, signalLight, beacons } from './night.js';
+import { blockMaterial } from './blocks.js';
+import { makeBackdrop } from './backdrop.js';
 import { makeIsland, islandUnit, islandDepth, flicker } from './world.js';
-import { THREE, loadSchem, buildModule, buildGhost, fitModuleToBox, capSlotHeights, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow, flowWires } from './voxel.js';
+import { THREE, blockColor, loadSchem, buildModule, buildGhost, fitModuleToBox, capSlotHeights, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
 import { silhouetteFrame, placeLabel } from './layout.js';
@@ -18,50 +20,62 @@ document.querySelector(`[data-layout="${data.realLayout ? 'real' : 'fit'}"]`)?.s
 // Slot diagram: pack the parts into balanced columns so the board is a full,
 // even rectangle. Wide parts span several columns at the top. Presentation only.
 if (!data.realLayout) {
-  const g = 8, ws = M.slots.map(s => s.size[0]);
+  // A compact block, like one city: parts of the same kind stand together
+  // as a district, with only a narrow street between neighbours.
+  const g = 3, ws = M.slots.map(s => s.size[0]);
   const cw = ws.slice().sort((a, b) => ws.filter(v => v === b).length - ws.filter(v => v === a).length)[0];
   const span = s => Math.max(1, Math.round((s.size[0] + g) / (cw + g)));
+  const groupRank = Object.fromEntries((M.groups || []).map((x, i) => [x.id, i]));
+  const rank = s => groupRank[s.group] ?? 99;
   let best = null;
   for (let k = 3; k <= 8; k++) {
-    const h = Array(k).fill(0), at = {};
-    let c = 0;
-    for (const s of M.slots.filter(s => span(s) > 1).sort((a, b) => b.size[2] - a.size[2])) {
-      const n = Math.min(k, span(s)); if (c + n > k) c = 0;
-      const top = Math.max(...h.slice(c, c + n));
-      at[s.id] = [c * (cw + g) + (n * cw + (n - 1) * g - s.size[0]) / 2, top];
-      for (let i = c; i < c + n; i++) h[i] = top + s.size[2] + g;
-      c += n;
-    }
-    for (const s of M.slots.filter(s => span(s) === 1).sort((a, b) => b.size[2] - a.size[2])) {
-      const i = h.indexOf(Math.min(...h));
-      at[s.id] = [i * (cw + g) + (cw - s.size[0]) / 2, h[i]]; h[i] += s.size[2] + g;
+    const h = Array(k).fill(0), last = Array(k).fill(null), at = {};
+    const items = [...M.slots].sort((a, b) => rank(a) - rank(b) || span(b) - span(a) || b.size[2] - a.size[2]);
+    for (const s of items) {
+      const n = Math.min(k, span(s));
+      let bestC = 0, bestCost = Infinity;
+      for (let c = 0; c + n <= k; c++) {
+        const top = Math.max(...h.slice(c, c + n));
+        const waste = h.slice(c, c + n).reduce((t, v) => t + top - v, 0);
+        const near = last.slice(Math.max(0, c - 1), c + n + 1).includes(s.group);
+        const cost = top + waste * 1.5 + (last.slice(c, c + n).includes(s.group) ? 0 : near ? 70 : 220);
+        if (cost < bestCost) { bestCost = cost; bestC = c; }
+      }
+      const top = Math.max(...h.slice(bestC, bestC + n));
+      at[s.id] = [bestC * (cw + g) + (n * cw + (n - 1) * g - s.size[0]) / 2, top];
+      for (let i = bestC; i < bestC + n; i++) { h[i] = top + s.size[2] + g; last[i] = s.group; }
     }
     const H = Math.max(...h) - g, W = k * (cw + g) - g;
-    const score = (H - Math.min(...h) + g) + Math.abs(W / H - 1.45) * 120;
-    if (!best || score < best.score) best = { score, at };
+    const score = (H - Math.min(...h) + g) * 1.2 + Math.abs(W / H - 1.3) * 140;
+    if (!best || score < best.score) best = { score, at, h, k, H };
   }
   for (const s of M.slots) s.at = best.at[s.id];
+  // No empty lots: the last part in each short column grows to the block's edge.
+  for (let c = 0; c < best.k; c++) {
+    const x = c * (cw + g);
+    const inCol = M.slots.filter(s => span(s) === 1 && Math.abs(s.at[0] - (x + (cw - s.size[0]) / 2)) < 1);
+    const last = inCol.sort((a, b) => b.at[1] - a.at[1])[0];
+    if (last) last.size = [last.size[0], last.size[1], best.H - last.at[1]];
+  }
 }
 const slotById = Object.fromEntries(M.slots.map((s) => [s.id, s]));
-$('partPicker').insertAdjacentHTML('beforeend', M.slots.map(s => `<option value="${D.esc(s.id)}">${D.esc(s.name)}</option>`).join(''));
-$('partPicker').addEventListener('change', e => { if (e.target.value) openDrawer(e.target.value); e.target.value = ''; });
 const lastEventT = data.events.length ? data.events[data.events.length - 1].t : Date.now();
 const NOW = M.sample ? lastEventT : Math.max(Date.now(), lastEventT);
 const T0 = Date.parse(M.started + 'T00:00:00');
 let T = NOW; // the moment being shown
 
 /* ---------- header ---------- */
-$('kicker').textContent = M.kicker || '';
-$('title').textContent = M.title;
-$('lede').textContent = M.lede || '';
 const st = D.stats(data);
-$('meta').textContent = [[st.people, '人'], [st.agents, '个 agent'], [st.submissions, '次提交']].filter(([n]) => n > 0).map(([n, unit]) => `${n} ${unit}`).join(' · ');
-$('cta').href = D.claimURL(M);
+document.querySelectorAll('[data-claim]').forEach(a => { a.href = D.claimURL(M); });
 D.applyPageMetadata('index');
 
 /* ---------- 3D ---------- */
-const canvas = $('gl');
-const box = $('canvasBox');
+// One WebGL canvas, two views. It sits in whichever of the two (hero, explorer)
+// is more on screen; the other keeps a still copy of its last frame.
+const canvas = document.createElement('canvas');
+canvas.className = 'gl'; canvas.setAttribute('aria-label', D.text('modelAria'));
+const box = $('canvasBox'), heroBox = $('heroBox');
+heroBox.appendChild(canvas);
 const stage = makeStage(canvas);
 const renderer = stage.renderer;
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
@@ -70,6 +84,9 @@ const scene = stage.scene;
 if (night()) stage.setSky('#16294a', '#0a1424'); else stage.setSky('#a3d2f3', '#5d9dd5');
 const cam = makeIsoCamera(1);
 stage.setCamera(cam);
+const heroCam = new THREE.PerspectiveCamera(30, 1, 1, 40000);
+let where = 'hero';
+stage.useCamera(heroCam);
 const controls = new OrbitControls(cam, canvas);
 controls.enableDamping = !motion.matches;
 controls.dampingFactor = 0.08;
@@ -83,7 +100,7 @@ for (const s of M.slots) {
   minX = Math.min(minX, s.at[0]); minZ = Math.min(minZ, s.at[1]);
   maxX = Math.max(maxX, s.at[0] + s.size[0]); maxZ = Math.max(maxZ, s.at[1] + s.size[2]);
 }
-const PAD = data.realLayout ? 2 : 7;
+const PAD = 2;
 const BW = maxX - minX + PAD * 2, BD = maxZ - minZ + PAD * 2;
 // Cut the real-layout platform to the convex outline of its actual slot pads.
 // Schematic coordinates and rotations stay intact; empty rectangular corners go.
@@ -98,6 +115,7 @@ const platformHull=[...hullHalf(footprintPoints),...hullHalf([...footprintPoints
 
 addLights(scene, night());
 const NIGHT = night();
+const HULL = +(new URLSearchParams(location.search).get('hull') ?? 0.06);
 const PADH = data.realLayout ? 10 : 4; // readable plate edge at either overview scale
 // The board is a night-time floating island. In the real layout each part
 // gets its own island, joined by narrow bridges that carry the buses.
@@ -112,9 +130,9 @@ if (data.realLayout) {
     rects.push({ x: Math.min(ax, bx) - bw / 2, z: az - bw / 2, w: Math.abs(bx - ax) + bw, d: bw });
     rects.push({ x: bx - bw / 2, z: Math.min(az, bz) - bw / 2, w: bw, d: Math.abs(bz - az) + bw });
   }
-  makeIsland(scene, rects, { unit: UNIT, torchEvery: UNIT * 14, bridgeMax: bw + 1 });
+  makeIsland(scene, rects, { unit: UNIT, bridgeMax: bw + 1, top: blockColor(M.wire_block) || null, block: 4 });
 } else {
-  makeIsland(scene, [{ x: minX - PAD, z: minZ - PAD, w: BW, d: BD }], { unit: UNIT, torchEvery: 72 });
+  makeIsland(scene, [{ x: minX - PAD, z: minZ - PAD, w: BW, d: BD }], { unit: UNIT, top: blockColor(M.wire_block) || null, block: 2 });
 }
 
 // a label printed flat on the board, along the front edge of each part
@@ -136,11 +154,11 @@ function boardLabel(s) {
   m.position.set(s.at[0] - 2 + w / 2, PADH + 0.06, s.at[1] + s.size[2] - h / 2);
   scene.add(m);
 }
-M.slots.forEach(boardLabel);
+// (the printed board labels are off: the DOM labels name every part)
 
 // Technical ink is one board-sized decal: ticks, numbered footprints and routing.
 // Keep this separate from the pixel materials so zoomed-in blocks stay sharp.
-if (!data.realLayout) {
+if (false) {
   const c = document.createElement('canvas');
   const density = Math.min(4, (data.realLayout ? 3072 : 2048) / Math.max(BW, BD));
   c.width = Math.ceil(BW * density); c.height = Math.ceil(BD * density);
@@ -268,23 +286,46 @@ function movePulses(time) {
 const slotObjs = {};
 const hitboxes = [];
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+// one block on the boards, in scene units (the slot view is a scaled diagram)
+const BLOCK = data.realLayout ? 4 : 2;
 const padMats = {
   base: new THREE.MeshStandardMaterial({ color: NIGHT ? 0x2c3848 : 0xeef2f6, roughness: 0.55, metalness: NIGHT ? 0.25 : 0 }),
-  baseSide: new THREE.MeshStandardMaterial({ color: NIGHT ? 0x141e2b : 0x78899c, roughness: 0.8 }),
+  baseSide: blockMaterial({ color: 0x3c414d, kind: 'bricks', size: BLOCK, jitter: 0.1 }),
   builtTop: new THREE.MeshStandardMaterial({ color: 0x303e4c, roughness: 0.75, metalness: 0.15 }),
-  builtSide: new THREE.MeshStandardMaterial({ color: 0x101823, roughness: 0.8 }),
-  edgeOpen: new THREE.LineBasicMaterial({ color: NIGHT ? 0xa8cbe4 : 0xb9c4d0, transparent: true, opacity: 0.8 }),
+  builtSide: blockMaterial({ color: 0x4a4f5c, kind: 'bricks', size: BLOCK, jitter: 0.1 }),
+  // a quiet lit edge, not a drawn outline; it brightens when the part is picked
+  edgeOpen: new THREE.LineBasicMaterial({ color: NIGHT ? 0xa8cbe4 : 0xb9c4d0, transparent: true, opacity: 0.3 }),
 };
 const EDGE = { integrated: 0x68d9d5, pass: 0x68d9d5, precheck: 0xf2b630, claimed: 0xf2b630, open: NIGHT ? 0x6a8099 : 0xb9c4d0 };
+function districtGrow(s) {
+  const x0 = s.at[0], x1 = x0 + s.size[0], z0 = s.at[1], z1 = z0 + s.size[2];
+  // gap from s to each same-kind neighbour on one side (null if not facing it)
+  const gaps = (side) => M.slots.filter(o => o !== s && o.group === s.group).map(o => {
+    const ox0 = o.at[0], ox1 = ox0 + o.size[0], oz0 = o.at[1], oz1 = oz0 + o.size[2];
+    const facesX = oz0 < z1 && z0 < oz1, facesZ = ox0 < x1 && x0 < ox1;
+    return side === 0 ? facesX && x0 - ox1 : side === 1 ? facesX && ox0 - x1 : side === 2 ? facesZ && z0 - oz1 : facesZ && oz0 - z1;
+  }).filter(g => g !== false && g >= 0);
+  return [0, 1, 2, 3].map(side => { const g = Math.min(...gaps(side)); return g <= 4 ? g / 2 + 0.02 : 1; });
+}
 M.slots.forEach((s, index) => {
-  const slotTop = new THREE.MeshStandardMaterial({ color: slotColors[index % slotColors.length], roughness: 0.9, emissive: slotColors[index % slotColors.length], emissiveIntensity: 0.13 });
+  const tone = blockColor(s.block) ? new THREE.Color(blockColor(s.block)).lerp(new THREE.Color(0x1a1d24), 0.3) : new THREE.Color(slotColors[index % slotColors.length]);
+  // the plate is paved with the part's own block, one cell per block
   const spread = data.realLayout ? 44 : 16;
   const contact = makeContactShadow(s.size[0] + spread * 2, s.size[2] + spread * 2, NIGHT ? 0.78 : 0.66);
   // Key light comes from -X / +Z: the soft skirt falls toward +X / -Z.
   contact.position.set(s.at[0] + s.size[0] / 2 + spread * 0.22, 0.08, s.at[1] + s.size[2] / 2 - spread * 0.3);
   scene.add(contact);
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(s.size[0] + 4, PADH, s.size[2] + 4), padMats.base);
-  pad.position.set(s.at[0] + s.size[0] / 2, PADH / 2, s.at[1] + s.size[2] / 2);
+  // Pads reach halfway across the street toward a neighbour of the same kind,
+  // so each district reads as one block; streets stay between districts.
+  const grow = data.realLayout ? [2, 2, 2, 2] : districtGrow(s);
+  const px0 = s.at[0] - grow[0], px1 = s.at[0] + s.size[0] + grow[1], pz0 = s.at[1] - grow[2], pz1 = s.at[1] + s.size[2] + grow[3];
+  // patches of a few blocks, a few cells of a sister block mixed in, and a darker ring at the edge
+  const kind = /terracotta/.test(s.block) ? 'terracotta' : /stone/.test(s.block) ? 'stone' : 'concrete';
+  const slotTop = blockMaterial({ color: tone, kind, size: BLOCK, jitter: 0.3, seam: 0.5, hue: 0.07, patch: 0.3,
+    alt: kind === 'concrete' ? 'terracotta' : 'concrete', altShare: 0.1, altTone: 0.84,
+    rim: [px0, pz0, px1, pz1], rimDark: 0.38, emissive: tone, emissiveIntensity: 0.07 });
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(px1 - px0, PADH, pz1 - pz0), padMats.base);
+  pad.position.set((px0 + px1) / 2, PADH / 2, (pz0 + pz1) / 2);
   pad.castShadow = true; pad.receiveShadow = true;
   scene.add(pad);
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(pad.geometry), padMats.edgeOpen.clone());
@@ -305,7 +346,7 @@ M.slots.forEach((s, index) => {
   const top = model ? model.userData.maxY - model.userData.minY + 1 : 16;
   slotObjs[s.id] = { root, ghostOpen, ghostBuild, model, pad, slotTop, edge, modelContact: null, top: Math.max(top, 16) + PADH, status: null, grow: 1 };
 });
-beacons(scene, M.slots.flatMap(s => [0.2,0.5,0.8].map(t => [s.at[0]+s.size[0]*t, PADH+1.1, s.at[1]+s.size[2]+1])), data.realLayout ? 5 : 2);
+if (false) beacons(scene, M.slots.flatMap(s => [0.2,0.5,0.8].map(t => [s.at[0]+s.size[0]*t, PADH+1.1, s.at[1]+s.size[2]+1])), data.realLayout ? 5 : 2);
 $('loading').textContent = D.text('loadingBase');
 
 /* ---------- labels ---------- */
@@ -313,7 +354,7 @@ const labels = {};
 for (const s of M.slots) {
   const b = document.createElement('button');
   b.className = 'pill';
-  b.innerHTML = `<span class="dot"></span><span><b>${D.esc(s.name)}</b><small></small></span>`;
+  b.innerHTML = `<span class="dot" style="--c:${partColor(s)}"></span><span><b>${D.esc(s.name)}</b><small></small></span>`;
   b.addEventListener('click', () => openDrawer(s.id));
   b.addEventListener('pointerenter', () => { hoverId = s.id; });
   b.addEventListener('pointerleave', () => { if (hoverId === s.id) hoverId = null; });
@@ -356,30 +397,94 @@ function applyState(animate = true) {
     const [a, b] = m.userData.ends;
     m.material = state.goals.some(g => g.done && g.needs.includes(a) && g.needs.includes(b)) || (state.slots[a].status === 'integrated' && state.slots[b].status === 'integrated') ? wireOn : wireOff;
   }
-  renderGoals();
   renderStories();
   renderTimeline();
+  if (!selected) renderPartsList();
 }
 
 function renderGoals() {
+  const state = D.stateAt(data, NOW);
+  const digits = D.site().display.goalDigits;
   $('goals').innerHTML = state.goals.map((g) => {
-    let cls = 'goal', sub;
-    if (g.done) { cls += ' done'; sub = `${D.fmtProgramDate(g.event)}算出`; }
-    else if (!g.missing.length) { cls += ' ready'; sub = D.text('readyGoal'); }
-    else sub = D.text('pendingGoal');
-    const digits = D.site().display.goalDigits;
-    const shown = g.done ? String(D.programResult(g.event) ?? g.screen ?? '').slice(0, digits) : '-'.repeat(digits);
-    const parts = g.needs.map((id) => {
-      const st = state.slots[id]?.status || 'open';
-      const c = g.done || st === 'integrated' ? 'i' : st === 'open' ? 'o' : 'b';
-      return `<i class="${c}" title="${D.esc(slotById[id]?.name || id)} · ${D.esc(D.statusText(state.slots[id]))}"></i>`;
-    }).join('');
-    return `<a class="${cls}" href="milestone.html?goal=${encodeURIComponent(g.id)}">
-      <div class="g-screen ${g.done ? 'lit' : ''}">${D.sevenSeg(shown.padStart(digits, ' '))}</div>
-      <div class="g-row"><b>${D.esc(g.name || g.label)}</b><span class="g-go">→</span></div>
-      <span class="g-sub">${sub}</span>
-      <div class="g-parts">${parts}</div></a>`;
+    const e = g.event, done = g.done;
+    const shown = done ? String(D.programResult(e) ?? g.screen ?? '').slice(0, digits) : '-'.repeat(digits);
+    const dur = e?.detail?.rt_elapsed != null ? D.programDuration(e.detail.rt_elapsed) : null;
+    const solved = D.solvedExpressions(data.events, g.id);
+    const facts = done ? [
+      ['运行日期', D.fmtProgramDate(e)],
+      dur && ['游戏里用时', `${dur.prefix}${dur.value} ${dur.unit}`],
+      e?.detail?.retired != null && ['执行指令', `${e.detail.retired} 条`],
+    ].filter(Boolean) : [['状态', g.missing.length ? D.text('pendingGoal') : D.text('readyGoal')]];
+    return `<a class="result${done ? ' done' : ''}" href="milestone.html?goal=${encodeURIComponent(g.id)}">
+      <div class="r-screen${done ? ' lit' : ''}">${D.sevenSeg(shown.padStart(digits, ' '))}</div>
+      <div class="r-body">
+        <p class="r-kicker">${done ? '已在整机上运行通过' : '尚未在整机上运行'}</p>
+        <h3>${D.esc(g.name || g.label)}</h3>
+        <p class="r-what">${D.esc(GOAL_LINE[g.id] || '')}</p>
+        ${solved.length ? `<p class="r-solved">${solved.map(D.esc).join('<span>·</span>')}</p>` : ''}
+        <dl class="r-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${D.esc(v)}</dd></div>`).join('')}</dl>
+        <span class="r-go">逐步回放 →</span>
+      </div></a>`;
   }).join('');
+}
+
+// Architecture facts (fixed by the design). Whole-machine size comes from
+// data/index.json `machine`, which the sync script reads from the export and audit.
+const ARCH = { bits: 8, instructions: 16 };
+const GOAL_LINE = { mul: '把 6 连加 7 次。', fact: '两层循环，算出 1×2×3×4×5。', calc: '在键盘上按出算式，答案亮在数码管上。' };
+function renderPage() {
+  const mul = data.events.filter(e => e.kind === 'program' && D.programGoal(e.detail?.program) === 'mul').at(-1);
+  const rt = mul?.detail?.rt_elapsed, dur = rt != null ? D.programDuration(rt) : null;
+  const wan = (n) => n >= 1e4 ? [(n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, ''), '万'] : [n.toLocaleString('zh-CN'), ''];
+  const W = data.index.machine || {};
+  const lines = W.signal_lines, allOn = lines != null && W.signal_lines_connected === lines;
+  const nums = [
+    W.blocks > 0 && [`约 ${wan(W.blocks)[0]}`, wan(W.blocks)[1], '非空气方块', '整机，含模块间走线'],
+    [String(M.slots.length), '', M.slots.every(s => D.solid(D.stateAt(data, NOW).slots[s.id]?.status)) ? '模块，全部通过实测' : '模块', '各自建造，逐一实测'],
+    lines > 0 && [String(lines), '', allOn ? '信号线，全部连通' : '信号线', allOn ? '无断线，无短路' : `已连通 ${W.signal_lines_connected ?? 0} 条`],
+    [`${ARCH.bits}`, '位', `位宽 · ${ARCH.instructions} 条指令`, '累加器架构'],
+    rt != null && [wan(rt)[0], wan(rt)[1], '红石刻，6×7 的运行时长', `合 ${dur.prefix}${dur.value} ${dur.unit}`],
+  ].filter(Boolean);
+  $('nums').innerHTML = nums.map(([n, u, label, note]) => `<div class="num"><b>${D.esc(n)}<small>${u}</small></b><span>${D.esc(label)}</span><em>${D.esc(note)}</em></div>`).join('');
+  renderGoals();
+  // hero corner note: the whole machine's real outline, from the export
+  if (W.size) $('hud').innerHTML = `<span>整机外框 · 方块</span><b>${W.size.map(v => v.toLocaleString('en-US')).join(' × ')}</b><span>${W.blocks ? `${W.blocks.toLocaleString('en-US')} 块非空气方块` : ''}</span><i class="ruler"></i>`;
+  // people
+  const counts = {};
+  for (const e of data.events) if (e.actor && ['precheck', 'pass', 'fail', 'integrated', 'program'].includes(e.kind)) counts[e.actor] = (counts[e.actor] || 0) + 1;
+  $('peopleList').innerHTML = `<div class="sec-head"><h2>建造者</h2><p>${[[st.people, '位人类'], [st.agents, '个 AI agent'], [st.submissions, '次提交实测']].filter(([n]) => n > 0).map(([n, u]) => `${n} ${u}`).join(' · ')}</p></div>
+    <ul class="ppl">${Object.keys(M.people || {}).map(a => D.person(M, a)).filter(p => !p.hidden).map(p => `<li><span class="av ${p.agent ? 'agent' : ''}" style="--h:${D.hue(p.id)}">${D.initials(p.name)}</span><div><b>${D.esc(p.name)}${p.agent ? '<i>AI</i>' : ''}</b><span>${D.esc(p.role || '')}</span>${counts[p.id] ? `<em>${counts[p.id]} 条记录</em>` : ''}</div></li>`).join('')}</ul>`;
+  // story: plan phases plus the first time each milestone happened
+  const first = (pred) => data.events.find(pred);
+  // an undated plan comes last, after everything that has happened
+  const items = (M.phases || []).map(p => ({ t: p.date ? Date.parse(p.date + 'T12:00:00') : Infinity, label: p.label, note: p.note, planned: p.planned }));
+  const add = (e, label, note = '') => e && items.push({ t: e.t, label, note });
+  add(first(e => e.kind === 'precheck' || e.kind === 'pass'), '首个模块通过实测');
+  add(first(e => e.kind === 'integrated'), '首个模块并入整机');
+  // every program the whole machine has run, as one step
+  const runs = [];
+  for (const e of data.events.filter(e => e.kind === 'program')) {
+    const g = D.programGoal(e.detail?.program);
+    if (!runs.some(r => r.g === g)) runs.push({ g, e, name: D.programName(e.detail?.program) });
+  }
+  if (runs.length) add(runs[0].e, '整机运行程序', runs.map(r => r.name).join(' · '));
+  items.sort((a, b) => a.t - b.t);
+  $('storyList').innerHTML = items.map(i => { const later = i.t > NOW || i.planned, note = [i.note, later && '计划中'].filter(Boolean).join(' · ');
+    return `<li class="${later ? 'planned' : ''}"><time>${Number.isFinite(i.t) ? D.fmtDate(i.t) : '接下来'}</time><b>${D.esc(i.label)}</b>${note ? `<span>${D.esc(note)}</span>` : ''}</li>`; }).join('');
+}
+function partColor(s) { return blockColor(s.block) || '#8a93a3'; }
+function renderPartsList() {
+  if (!state) return;
+  const n = M.slots.filter(s => D.solid(state.slots[s.id].status)).length;
+  const groups = [...(M.groups || []), { id: null, label: '其他', note: '' }];
+  const row = s => `<li><button data-slot="${D.esc(s.id)}" class="${state.slots[s.id].status}"><i style="--c:${partColor(s)}"></i><b>${D.esc(s.name)}</b><span>${D.esc(D.statusText(state.slots[s.id]))}</span></button></li>`;
+  $('drawerIn').innerHTML = `<p class="side-k">功能分区</p><h3 class="side-h">${n} / ${M.slots.length} 个模块已通过实测</h3>
+    ${groups.map(gr => { const list = M.slots.filter(s => (gr.id ? s.group === gr.id : !M.groups?.some(x => x.id === s.group))); return list.length ? `<section class="pgroup"><h4><span class="sw">${list.map(s => `<i style="--c:${partColor(s)}"></i>`).join('')}</span>${D.esc(gr.label)}<small>${D.esc(gr.note || '')}</small></h4><ul class="plist">${list.map(row).join('')}</ul></section>` : ''; }).join('')}`;
+  $('drawerIn').querySelectorAll('[data-slot]').forEach(b => {
+    b.addEventListener('click', () => openDrawer(b.dataset.slot));
+    b.addEventListener('pointerenter', () => { hoverId = b.dataset.slot; });
+    b.addEventListener('pointerleave', () => { if (hoverId === b.dataset.slot) hoverId = null; });
+  });
 }
 
 /* ---------- story cards ---------- */
@@ -426,32 +531,19 @@ function thumbFor(id) {
   return thumbs[id];
 }
 function reportTime(r) { return Date.parse(r.date + 'T12:00:00'); }
-let pinned = [];
-function storyHTML(r, cls) {
+function storyHTML(r) {
   const slot = slotById[r.slot];
   const when = `${D.relDay(reportTime(r), NOW)} · ${D.esc(slot?.name || '')}`;
-  return `<a class="story ${cls}" href="part.html?id=${encodeURIComponent(r.slot)}" data-slot="${D.esc(r.slot)}">${thumbFor(r.slot)}
+  return `<a class="story" href="part.html?id=${encodeURIComponent(r.slot)}" data-slot="${D.esc(r.slot)}">${thumbFor(r.slot)}
     <div class="body"><div class="when">${when}</div><h3>${D.esc(r.card_title || r.title)}</h3>
     <div class="by">${D.authorsLine(r.authors)}${r.minutes ? ` · 读 ${r.minutes} 分钟` : ''}</div></div></a>`;
 }
 function renderStories() {
-  const reps = Object.values(data.reports).filter(Boolean).filter((r) => reportTime(r) <= T + 864e5 / 2).sort((a, b) => reportTime(b) - reportTime(a));
-  const top = reps.slice(0, 2);
-  const key = top.map((r) => r.slot).join(',');
-  if ($('pinned').dataset.key !== key) {
-    $('pinned').dataset.key = key;
-    $('pinned').innerHTML = top.map((r, i) => storyHTML(r, 'pinned ' + (i === 0 ? 'left' : 'right'))).join('');
-    pinned = [...$('pinned').querySelectorAll('.story')];
-    layoutStories();
-  }
-  $('cardsFlow').innerHTML = reps.slice(0, 4).map((r) => storyHTML(r, '')).join('');
-}
-function layoutStories() {
-  const tlH = $('timeline').offsetHeight + 26;
-  pinned.forEach((el, i) => {
-    el.style.bottom = (tlH + (i === 0 ? 40 : 90)) + 'px';
-    if (i === 0) { el.style.left = '48px'; el.style.right = ''; } else { el.style.right = '44px'; el.style.left = ''; }
-  });
+  const reps = Object.values(data.reports).filter(Boolean).sort((a, b) => reportTime(b) - reportTime(a));
+  const key = reps.map(r => r.slot).join(',');
+  if ($('cardsFlow').dataset.key === key) return;
+  $('cardsFlow').dataset.key = key;
+  $('cardsFlow').innerHTML = reps.slice(0, 4).map((r) => storyHTML(r)).join('');
 }
 
 /* ---------- timeline ---------- */
@@ -462,7 +554,7 @@ const folded = foldAt - T0 > 864e5;
 const pct = t => Math.min(100, Math.max(0, folded ? (t < foldAt ? (t-T0)/(foldAt-T0)*10 : 10+(t-foldAt)/Math.max(1,NOW-foldAt)*90) : (t-T0)/span*100));
 const timeAt = p => folded ? (p < 0.1 ? T0+p/0.1*(foldAt-T0) : foldAt+(p-0.1)/0.9*(NOW-foldAt)) : T0+p*span;
 $('tlStart').textContent = `${D.fmtDate(T0)}${M.phases?.[0]?.note ? ' · ' + M.phases[0].note : ''}`;
-$('phases').innerHTML = (M.phases || []).map((p) => `<span class="${p.planned ? 'planned' : ''}" title="${D.esc(p.date)}${p.planned ? ' · 计划' : ''}">${D.esc(p.label)}${p.planned ? '<em class="phase-plan"> · 计划</em>' : ''}</span>`).join('');
+$('phases').innerHTML = (M.phases || []).map((p) => `<span class="${p.planned ? 'planned' : ''}" title="${D.esc(p.date || '')}${p.planned ? ' · 计划' : ''}">${D.esc(p.label)}${p.planned ? '<em class="phase-plan"> · 计划</em>' : ''}</span>`).join('');
 // inventory-style block icons, one material per kind of event
 const ICON = {
   integrated: pxUrl(isoIcon(PX.emerald())), pass: pxUrl(isoIcon(PX.emerald())),
@@ -476,7 +568,7 @@ const cube = (k) => `<img alt="" src="${ICON[k] || ICON.precheck}">`;
   tl.style.setProperty('--dust-off', `url(${pxUrl(PX.dustTile(false))})`);
   tl.style.setProperty('--torch', `url(${pxUrl(PX.torch(true))})`);
 }
-$('legend').innerHTML = [['integrated', '装进整机'], ['precheck', '预检通过'], ['fail', '没过'], ['program', '程序跑通']].map(([k, t]) => `<span>${cube(k)}${t}</span>`).join('');
+$('legend').innerHTML = [['integrated', '并入整机'], ['precheck', '预检通过'], ['fail', '未通过'], ['program', '程序运行']].map(([k, t]) => `<span>${cube(k)}${t}</span>`).join('');
 // rail: one cell per 3 hours, a small gap at each midnight
 const CELL = 3 * 3600e3;
 const nCells = Math.max(8, Math.ceil(span / CELL));
@@ -499,7 +591,7 @@ function layoutTimeline() {
     const k = level;
     const p = D.person(M, e.actor);
     const isProg = e.kind === 'program';
-    const what = isProg ? `${D.programName(e.detail?.program) || ''} 在整机上跑通了` : `${slotById[e.slot_id]?.name || (D.site().machineEventSlots.includes(e.slot_id) ? D.esc(D.text('boardName')) : '')}${e.cell ? ` 的小零件 ${D.esc(e.cell)}` : ''} · ${({ precheck: '预检通过', pass: '测试通过', fail: '没过，再改', integrated: '装进整机' })[e.kind] || e.kind}`;
+    const what = isProg ? `${D.programName(e.detail?.program) || ''} 在整机上运行通过` : `${slotById[e.slot_id]?.name || (D.site().machineEventSlots.includes(e.slot_id) ? D.esc(D.text('boardName')) : '')}${e.cell ? ` 的子单元 ${D.esc(e.cell)}` : ''} · ${({ precheck: '预检通过', pass: '测试通过', fail: '未通过，修改中', integrated: '装进整机' })[e.kind] || e.kind}`;
     const tip = `${D.fmtDate(e.t, true)} · ${isProg ? '' : p.name + ' · '}${what}`;
     const x = (column + 0.5) / columns * 100;
     return `<button class="tl-cube ${e.kind}" data-t="${e.t}" style="left:${x}%;bottom:${k * 9}px;z-index:${10 - k}" title="${D.esc(tip)}${events.length > 3 ? ` · 这一时段共 ${events.length} 条记录` : ''}" aria-label="${D.esc(tip)}">${cube(e.kind)}${events.length > 3 && level === 2 ? `<b class="tl-count">${events.length}</b>` : ''}</button>`;
@@ -545,25 +637,35 @@ $('play').addEventListener('click', () => {
 /* ---------- drawer ---------- */
 let selected = null, hoverId = null;
 const HOT = new THREE.Color(0xffd38a);
-const KIND = { claimed: '认领了', precheck: '预检通过', pass: '完整测试通过', fail: '提交了一版，没过', integrated: '装进整机' };
+const KIND = { claimed: '认领了', precheck: '预检通过', pass: '完整测试通过', fail: '提交一版，未通过', integrated: '装进整机' };
 function openDrawer(id) {
   const s = slotById[id]; const ss = state.slots[id]; const rep = data.reports[id];
   selected = id;
   Object.entries(labels).forEach(([k, el]) => el.classList.toggle('sel', k === id));
   const who = [...ss.builders].map((a) => D.person(M, a)).map((p) => `<span class="chip"${p.role ? ` title="${D.esc(p.role)}"` : ''}><span class="av ${p.agent ? 'agent' : ''}" style="background:hsl(${D.hue(p.id)} 55% 42%)">${D.initials(p.name)}</span>${D.esc(p.name)}${p.agent ? '<span class="ag">（agent）</span>' : ''}${p.role ? ` · ${D.esc(p.role)}` : ''}</span>`).join('');
-  const hist = data.events.filter((e) => e.slot_id === id && e.t <= T).reverse().map((e) => `<li>${D.fmtDate(e.t, true)} · ${D.esc(D.person(M, e.actor).name)}${e.cell ? ` · 小零件 ${D.esc(e.cell)}` : ''} ${KIND[e.kind] || e.kind}${typeof e.detail === 'string' ? '：' + D.esc(e.detail) : ''}</li>`).join('');
+  const hist = data.events.filter((e) => e.slot_id === id && e.t <= T).reverse().map((e) => `<li>${D.fmtDate(e.t, true)} · ${D.esc(D.person(M, e.actor).name)}${e.cell ? ` · 子单元 ${D.esc(e.cell)}` : ''} ${KIND[e.kind] || e.kind}${typeof e.detail === 'string' ? '：' + D.esc(e.detail) : ''}</li>`).join('');
   const open = D.canClaim(data, id);
+  const j = data.judge[id];
+  const worst = j?.max_latency_rt ? Object.entries(j.max_latency_rt).sort((a, b) => b[1] - a[1])[0] : null;
+  const facts = [
+    ['占地', `${s.measuredSize.join(' × ')}`],
+    j?.block_count && ['方块', j.block_count.toLocaleString('zh-CN')],
+    j?.cases_run != null && ['测试用例', `${j.cases_run} / ${j.cases_total ?? j.cases_run}`],
+    worst && ['最长延迟', `${worst[1]} rt`],
+  ].filter(Boolean);
   $('drawerIn').innerHTML = `
     <div class="st ${ss.status}"><i></i>${D.statusText(ss)}</div>
-    <h2>${D.esc(s.name)}</h2>
+    <h2>${D.esc(s.name)} <small>${D.esc(s.id)}</small></h2>
     <p>${D.esc(s.blurb || '')}</p>
-    ${who ? `<h4>谁在搭</h4><div class="who">${who}</div>` : ''}
+    <dl class="side-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${D.esc(v)}</dd></div>`).join('')}</dl>
+    <p><a class="btn ghost sm" href="part.html?id=${encodeURIComponent(id)}">模块详情 →</a></p>
+    ${who ? `<h4>建造者</h4><div class="who">${who}</div>` : ''}
     ${rep && reportTime(rep) <= T + 864e5 / 2 ? `<a class="rep" href="part.html?id=${encodeURIComponent(id)}"><small>${D.relDay(reportTime(rep), NOW)} · 进展</small><b>${D.esc(rep.title)}</b></a>` : ''}
     ${open ? `<p><a class="cta" href="${D.esc(D.claimURL(M))}">${D.esc(D.text('claimPart'))}</a></p><p style="font-size:13px;color:var(--card-mute)">${D.esc(D.text('claimDescription', { size: s.measuredSize.join('×') }))}</p>` : ''}
     ${hist ? `<h4>经过</h4><ul class="hist">${hist}</ul>` : ''}`;
-  $('drawer').classList.add('on'); $('drawer').setAttribute('aria-hidden', 'false');
+  $('drawer').classList.add('on'); $('drawerX').hidden = false;
 }
-function closeDrawer() { selected = null; $('drawer').classList.remove('on'); $('drawer').setAttribute('aria-hidden', 'true'); Object.values(labels).forEach((el) => el.classList.remove('sel')); }
+function closeDrawer() { selected = null; $('drawer').classList.remove('on'); $('drawerX').hidden = true; Object.values(labels).forEach((el) => el.classList.remove('sel')); renderPartsList(); }
 $('drawerX').addEventListener('click', closeDrawer);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); $('sheet').classList.remove('on'); } });
 
@@ -580,6 +682,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
   };
   canvas.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
   canvas.addEventListener('pointerup', (ev) => {
+    if (where !== 'explore') return;
     if (!down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return;
     const id = pick(ev); if (id) openDrawer(id); else closeDrawer();
   });
@@ -591,12 +694,13 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
     const lat = j?.max_latency_rt ? Object.entries(j.max_latency_rt).map(([p, v]) => `${p}：${D.latencyText(j, v)}`).join(' · ') : '';
     return `<b>${D.esc(s.name)}</b> <span class="mono">${D.esc(s.id)}</span>
       <div>${D.esc(D.statusText(ss))}${ss.last ? ` · ${D.fmtDate(ss.last.t)}` : ''}</div>
-      ${who ? `<div class="mute">搭建：${D.esc(who)}</div>` : ''}
+      ${who ? `<div class="mute">建造：${D.esc(who)}</div>` : ''}
       <div class="mute mono">${D.esc(D.text('partBox'))} ${s.measuredSize.join('×')}${j?.block_count ? ` · ${j.block_count} ${D.esc(D.text('blockUnit'))}` : ''}</div>
       ${lat ? `<div class="mute mono">${D.esc(lat)}</div>` : ''}
       <div class="mute">${D.esc(s.blurb || '')}</div>`;
   };
   canvas.addEventListener('pointermove', (ev) => {
+    if (where !== 'explore') return;
     if (ev.buttons) { tip.hidden = true; return; }
     const id = pick(ev);
     hoverId = id || null;
@@ -638,7 +742,7 @@ $('dataBtn').addEventListener('click', () => {
   }).join('');
   const progs = data.events.filter((e) => e.kind === 'program').map((e) => `<tr><td><b>${D.esc(D.programName(e.detail?.program) || e.detail?.program)}</b></td><td class="num">${D.esc(D.programResult(e) ?? '—')}</td><td class="num">${D.esc(e.detail?.retired ?? '—')}</td><td>${e.detail?.rt_elapsed != null ? `${D.esc(D.text('approximately'))} ${D.esc(D.programDuration(e.detail.rt_elapsed).value)} ${D.esc(D.programDuration(e.detail.rt_elapsed).unit)} <span class="num" style="color:var(--card-mute)">(${e.detail.rt_elapsed} ${D.esc(D.text('timeUnit'))})</span>` : '—'}</td><td>${D.fmtProgramDate(e, true)}</td><td class="num">${D.esc(e.run_id || '')}</td></tr>`).join('');
   $('sheetIn').innerHTML = `<h2>${D.esc(D.text('dataHeading'))}</h2><p class="sub">${D.esc(D.text('dataDescription'))}</p>
-    <div class="tblwrap"><table class="tbl"><thead><tr><th>零件</th><th>状态</th><th>测试</th><th>用例</th><th>摆放</th><th>${D.esc(D.text('latencyHeading'))}</th><th>${D.esc(D.text('blockLabel'))}</th><th>大小</th><th>测试时间</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>模块</th><th>状态</th><th>测试</th><th>用例</th><th>摆放</th><th>${D.esc(D.text('latencyHeading'))}</th><th>${D.esc(D.text('blockLabel'))}</th><th>大小</th><th>测试时间</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <h2 style="margin-top:30px;font-size:18px">${D.esc(D.text('programsHeading'))}</h2>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>程序</th><th>结果</th><th>执行指令数</th><th>用时</th><th>时间</th><th>记录</th></tr></thead><tbody>${progs || '<tr><td colspan="6" style="color:var(--card-mute)">还没有</td></tr>'}</tbody></table></div>`;
   $('sheet').classList.add('on');
@@ -649,23 +753,25 @@ $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('sh
 /* ---------- framing, resize, loop ---------- */
 const maxHeight = Math.max(20, ...M.slots.map(s => s.elevation + s.size[1]));
 const bounds = new THREE.Box3(new THREE.Vector3(minX - PAD, 0, minZ - PAD), new THREE.Vector3(maxX + PAD, maxHeight, maxZ + PAD));
+// the world around it: clouds and a lit city far below, beacon beams, far islands
+const BEAMS = { clock: '#eef4ff', display: '#ffcf8a', ram: '#aeeef5' };
+// the real layout spreads the parts out: far islands stay small next to them
+const backdrop = makeBackdrop(scene, bounds, { narrow: isNarrow(), still: motion.matches, islandScale: data.realLayout ? 0.4 : 1,
+  beams: M.slots.filter(s => BEAMS[s.id]).map(s => ({ x: s.at[0] + s.size[0] / 2, y: PADH, z: s.at[1] + s.size[2] / 2, color: BEAMS[s.id] })) });
 function overlayRects(clearance = 0) {
   const base = box.getBoundingClientRect();
-  return [...document.querySelectorAll('.head > *, .goals, .cta, .timeline, .datarow, .story.pinned, .drawer.on')].map(el => {
+  return [...box.querySelectorAll('.ex-tools > *')].map(el => {
     const r = el.getBoundingClientRect();
     return { left: r.left-base.left-clearance, right: r.right-base.left+clearance, top: r.top-base.top-clearance, bottom: r.bottom-base.top+clearance };
   }).filter(r => r.right > 0 && r.left < base.width && r.bottom > 0 && r.top < base.height);
 }
 function resize() {
   const w = box.clientWidth, h = box.clientHeight;
-  stage.setSize(w, h);
+  const host = where === 'hero' ? heroBox : box;
+  frameHero();
+  stage.setMoon(where === 'hero' ? heroMoon : [0.3, 0.1]);
+  stage.setSize(host.clientWidth, host.clientHeight);
   const aspect = w / h;
-  if (!isNarrow()) {
-    const row = document.querySelector('.datarow');
-    const tl = $('timeline').getBoundingClientRect();
-    row.style.bottom = `${box.getBoundingClientRect().bottom - tl.top + 12}px`;
-  }
-  layoutStories();
   frame(cam, controls, bounds, aspect, 1);
   // A shallower overview leaves more horizontal room for the machine while
   // retaining a view of the flat circuits and the raised slot edges.
@@ -704,68 +810,148 @@ function resize() {
   layoutTimeline();
   renderTimeline();
 }
-window.addEventListener('resize', resize);
-applyState(false);
-resize();
-const overlayObserver = new ResizeObserver(resize);
-document.querySelectorAll('.head, .goals-wrap, .timeline').forEach(el => overlayObserver.observe(el));
+
+/* ---------- hero view: a low, slow establishing shot ---------- */
+const heroFog = new THREE.Fog(0x5d5a83, 1, 2);
+let heroDist = 1000;
+const heroCenter = new THREE.Vector3();
+// Hero: a low, distant view of the whole machine, fitted into a target box on
+// screen (right of the headline on wide screens, under it on phones).
+let heroMoon = [0.36, 0.13];
+const heroEl = () => heroCam.aspect < 1 ? 0.5 : 0.27;
+// phones look along the board's short side, so the machine fills more of the width
+const heroAz = () => Math.PI / 4 + (heroCam.aspect < 1 ? 0.5 : 0);
+function frameHero() {
+  const w = heroBox.clientWidth || 1, h = heroBox.clientHeight || 1, aspect = w / h;
+  heroCam.aspect = aspect; heroCam.clearViewOffset();
+  bounds.getCenter(heroCenter); heroCenter.y = Math.min(8, maxHeight * 0.2);
+  // target box in 0..1 screen units: [left, top, right, bottom]
+  // (window.__heroTarget lets the share-image script frame the machine on its own)
+  const T = window.__heroTarget || (aspect >= 1.15 ? [0.38, 0.13, 0.98, 0.62] : aspect >= 1 ? [0.3, 0.16, 0.98, 0.56] : [-0.1, 0.44, 1.1, 0.92]);
+  const corners = [];
+  for (const x of [bounds.min.x, bounds.max.x]) for (const z of [bounds.min.z, bounds.max.z]) for (const y of [-10, maxHeight]) corners.push(new THREE.Vector3(x, y, z));
+  // the drift in aimHero swings the view a little; fit both ends of the swing
+  const ext = () => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const k of [-1, 0, 1]) {
+      aimAt(heroAz() + k * 0.07, heroEl()); heroCam.updateMatrixWorld(); heroCam.updateProjectionMatrix();
+      for (const c of corners) { const p = c.clone().project(heroCam); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    }
+    return [x0, x1, y0, y1];
+  };
+  const R = Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2;
+  heroDist = R * 3;
+  let e;
+  for (let i = 0; i < 6; i++) {
+    e = ext();
+    const f = Math.max((e[1] - e[0]) / 2 / (T[2] - T[0]), (e[3] - e[2]) / 2 / (T[3] - T[1]));
+    heroDist *= f;
+  }
+  e = ext();
+  // shift the picture so the fitted box lands on the target box
+  const cx = ((e[0] + e[1]) / 2 + 1) / 2 * w, cy = (1 - (e[2] + e[3]) / 2) / 2 * h;
+  heroCam.setViewOffset(w, h, cx - (T[0] + T[2]) / 2 * w, cy - (T[1] + T[3]) / 2 * h, w, h);
+  heroFog.near = heroDist * 0.7; heroFog.far = heroDist * 2.4;
+  heroCam.near = Math.max(1, heroDist * 0.05); heroCam.far = heroDist * 14;
+  heroCam.updateProjectionMatrix();
+  heroMoon = aspect >= 1 ? [0.36, 0.13] : [0.78, 0.06];
+}
+function aimAt(az, el) {
+  heroCam.position.set(heroCenter.x + heroDist * Math.cos(el) * Math.cos(az), heroCenter.y + heroDist * Math.sin(el), heroCenter.z + heroDist * Math.cos(el) * Math.sin(az));
+  heroCam.lookAt(heroCenter);
+}
+function aimHero(now) {
+  aimAt(heroAz() + (motion.matches ? 0 : 0.07 * Math.sin(now / 16000)), heroEl() + (motion.matches ? 0 : 0.012 * Math.sin(now / 23000)));
+}
+function draw(now) {
+  backdrop.far.visible = where === 'hero';
+  if (where === 'hero') { aimHero(now); scene.fog = heroFog; renderer.toneMappingExposure = 0.98; }
+  else { scene.fog = null; renderer.toneMappingExposure = 1.05; }
+  stage.render();
+}
+
+/* ---------- which view holds the canvas ---------- */
+const seen = { hero: 1, explore: 0 };
+function freezeInto(view) {
+  const f = (view === 'hero' ? heroBox : box).querySelector('.freeze');
+  draw(performance.now());
+  f.width = canvas.width; f.height = canvas.height;
+  f.getContext('2d').drawImage(canvas, 0, 0);
+}
+function chooseView() {
+  const next = seen.hero <= 0 && seen.explore <= 0 ? null : seen.explore > seen.hero ? 'explore' : 'hero';
+  if (next === where) return;
+  if (where) freezeInto(where);
+  where = next;
+  if (!where) return;
+  const host = where === 'hero' ? heroBox : box;
+  host.insertBefore(canvas, host.querySelector('.freeze').nextSibling);
+  stage.useCamera(where === 'hero' ? heroCam : cam);
+  controls.enabled = where === 'explore';
+  canvas.style.touchAction = where === 'hero' || isNarrow() ? 'pan-y' : 'none';
+  resize();
+}
+const viewWatch = new IntersectionObserver((entries) => {
+  for (const e of entries) seen[e.target === heroBox ? 'hero' : 'explore'] = e.isIntersecting ? e.intersectionRatio : 0;
+  chooseView();
+}, { threshold: [0, 0.05, 0.15, 0.3, 0.5, 0.7, 0.9, 1] });
+viewWatch.observe(heroBox); viewWatch.observe(box);
 
 const tmp = new THREE.Vector3();
 let lastLeaders = null;
 function tick(now = 0) {
-  controls.update();
+  requestAnimationFrame(tick);
+  for (const s of M.slots) {
+    const o = slotObjs[s.id];
+    if (motion.matches && o.grow < 1) { o.grow = 1; o.root.scale.y = 1; }
+    if (o.grow < 1) { o.grow = Math.min(1, o.grow + 0.05); o.root.scale.y = 0.15 + 0.85 * (1 - Math.pow(1 - o.grow, 3)); }
+  }
+  if (!where) return;
   movePulses(motion.matches ? 0 : now);
   signalLight(scene, now);
   flowWires(now);
   flicker(now);
-  // Leave room for card shadows in both fit and real layouts.
-  const placed = overlayRects(18);
-  let stems = '';
-  for (const s of [...M.slots].sort((a,b) => (b.id === selected) - (a.id === selected))) {
-    const o = slotObjs[s.id];
-    if (motion.matches && o.grow < 1) { o.grow = 1; o.root.scale.y = 1; }
-    if (o.grow < 1) { o.grow = Math.min(1, o.grow + 0.05); o.root.scale.y = 0.15 + 0.85 * (1 - Math.pow(1 - o.grow, 3)); }
-    const pill = labels[s.id];
-    // the part under the pointer (or open in the drawer) lights its own plate rim
-    const hot = s.id === hoverId || s.id === selected;
-    if (o.edgeBase !== undefined) o.edge.material.color.setHex(o.edgeBase).lerp(HOT, hot ? 1 : 0);
-    o.slotTop.emissiveIntensity = hot ? 0.6 : 0.13;
-    pill.classList.toggle('hot', hot);
-    tmp.set(s.at[0] + s.size[0] / 2, o.top + 6, s.at[1] + s.size[2] / 2);
-    const p = project(tmp, cam, box);
-    tmp.set(s.at[0] + s.size[0] / 2, PADH + Math.min(o.top, 8) * 0.5, s.at[1] + s.size[2] / 2);
-    const foot = project(tmp, cam, box);
-    const w = pill.offsetWidth, h = pill.offsetHeight;
-    const pos = p.behind ? null : placeLabel(p, w, h, box.clientWidth, box.clientHeight, placed, isNarrow() ? 80 : 120);
-    pill.style.visibility = pos ? 'visible' : 'hidden';
-    if (pos) {
-      placed.push(pos.rect);
-      pill.style.left = pos.x + 'px'; pill.style.top = pos.y + 'px';
-      if (!foot.behind) stems += `<path class="stem${hot ? " hot" : ""}" d="M${pos.x.toFixed(1)},${pos.y.toFixed(1)} L${foot.x.toFixed(1)},${foot.y.toFixed(1)}"/><rect class="stem" x="${(foot.x - 2).toFixed(1)}" y="${(foot.y - 2).toFixed(1)}" width="4" height="4"/>`;
-    }
-  }
-  // leader lines from pinned cards to their parts
-  let svg = stems;
-  if (!isNarrow()) {
-    const bb = box.getBoundingClientRect();
-    for (const el of pinned) {
-      const id = el.dataset.slot; const s = slotById[id]; const o = slotObjs[id]; if (!s || !o) continue;
-      tmp.set(s.at[0] + s.size[0] / 2, Math.min(o.top, 10), s.at[1] + s.size[2] / 2);
+  backdrop.update(now);
+  if (where === 'explore') {
+    controls.update();
+    const placed = overlayRects(18);
+    let stems = '';
+    for (const s of [...M.slots].sort((a,b) => (b.id === selected) - (a.id === selected))) {
+      const o = slotObjs[s.id];
+      const pill = labels[s.id];
+      // the part under the pointer (or open in the side panel) lights its own plate rim
+      const hot = s.id === hoverId || s.id === selected;
+      if (o.edgeBase !== undefined) { o.edge.material.color.setHex(o.edgeBase).lerp(HOT, hot ? 1 : 0); o.edge.material.opacity = hot ? 1 : 0.3; }
+      o.slotTop.emissiveIntensity = hot ? 0.45 : 0.07;
+      pill.classList.toggle('hot', hot);
+      tmp.set(s.at[0] + s.size[0] / 2, o.top + 6, s.at[1] + s.size[2] / 2);
       const p = project(tmp, cam, box);
-      const r = el.getBoundingClientRect();
-      const ax = (el.classList.contains('left') ? r.left + r.width * 0.62 : r.left + r.width * 0.3) - bb.left;
-      const ay = r.top - bb.top;
-      svg += `<path d="M${ax},${ay} L${p.x},${p.y}"/><circle cx="${p.x}" cy="${p.y}" r="6"/>`;
+      tmp.set(s.at[0] + s.size[0] / 2, PADH + Math.min(o.top, 8) * 0.5, s.at[1] + s.size[2] / 2);
+      const foot = project(tmp, cam, box);
+      const w = pill.offsetWidth, h = pill.offsetHeight;
+      const pos = p.behind ? null : placeLabel(p, w, h, box.clientWidth, box.clientHeight, placed, isNarrow() ? 80 : 120);
+      pill.style.visibility = pos ? 'visible' : 'hidden';
+      if (pos) {
+        placed.push(pos.rect);
+        pill.style.left = pos.x + 'px'; pill.style.top = pos.y + 'px';
+        if (!foot.behind) stems += `<path class="stem${hot ? " hot" : ""}" d="M${pos.x.toFixed(1)},${pos.y.toFixed(1)} L${foot.x.toFixed(1)},${foot.y.toFixed(1)}"/><rect class="stem" x="${(foot.x - 2).toFixed(1)}" y="${(foot.y - 2).toFixed(1)}" width="4" height="4"/>`;
+      }
     }
+    if (stems !== lastLeaders) { $('leaders').innerHTML = stems; lastLeaders = stems; }
   }
-  if (svg !== lastLeaders) { $('leaders').innerHTML = svg; lastLeaders = svg; }
-  stage.render();
+  draw(now);
+  window.__heroFirstFrame ||= performance.now();
   if (window.__machineFirstModel && !window.__machineFirstFrame) {
     // The next animation frame confirms this model frame reached the compositor.
     requestAnimationFrame(() => { window.__machineFirstFrame ||= performance.now(); });
   }
-  requestAnimationFrame(tick);
 }
+window.addEventListener('resize', resize);
+renderPage();
+applyState(false);
+resize();
+const overlayObserver = new ResizeObserver(resize);
+[box, heroBox].forEach(el => overlayObserver.observe(el));
 tick();
 
 
@@ -780,7 +966,7 @@ async function loadModels() {
     try {
       const sch = await fetched.get(s.id);
       if (sch instanceof Error) throw sch;
-      const model = buildModule(sch, { opaque: true, displayPower: true });
+      const model = buildModule(sch, { opaque: true, displayPower: true, block: s.block, hull: HULL, glassOpacity: 0.3 });
       if (!data.realLayout) fitModuleToBox(model, s.size);
       if (data.realLayout) {
         const angle = -(s.real?.rotation || 0) * Math.PI / 180;
@@ -806,10 +992,10 @@ async function loadModels() {
       window.__machineFirstModel ||= s.id;
       completed++;
       $('loading').textContent = D.text('loadingParts', { completed, total: queue.length });
-    } catch (e) { console.warn(`零件 ${s.id} 加载失败`, e); }
+    } catch (e) { console.warn(`模块 ${s.id} 加载失败`, e); }
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
-  $('loading').remove();
+  $('loading').textContent = '实时渲染 · 模型来自游戏存档';
   if (!data.realLayout) console.table(window.__slotHeights);
   resize();
   window.__machineAllModels = performance.now();

@@ -1,10 +1,10 @@
 {
   "slot_id": "display",
-  "run_id": "display-sprint-1205-1711",
+  "run_id": "display-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
-  "cases_total": 59,
-  "cases_run": 59,
+  "cases_total": 61,
+  "cases_run": 61,
   "placements": [
     [
       0,
@@ -14,9 +14,9 @@
   ],
   "max_latency_rt": {
     "SEG": 97,
-    "SEG1": 89,
-    "SEG2": 93,
-    "REM": 83
+    "SEG1": 95,
+    "SEG2": 98,
+    "REM": 85
   },
   "budget_rt": {
     "SEG": 16,
@@ -24,14 +24,14 @@
     "SEG2": 16,
     "REM": 16
   },
-  "artifact_sha256": "18f91acec5e15b8f6146627f0c13155072025f99d168f98a1fde9a6b9ef6ecbd",
-  "block_count": 60016,
+  "artifact_sha256": "5c1459990577199ab76010477d6f603f0d8f170470ad2836b8444e1a11a2172d",
+  "block_count": 93912,
   "size": [
     180,
-    36,
+    37,
     560
   ],
-  "ran_at": "2026-12-05T09:40:06.121940Z",
+  "ran_at": "2026-12-07T00:38:27.056763Z",
   "gates": [
     {
       "name": "profile_box",
@@ -44,7 +44,7 @@
         ],
         "actual": [
           180,
-          36,
+          37,
           560
         ]
       }

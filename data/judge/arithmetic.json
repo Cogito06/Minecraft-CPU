@@ -1,6 +1,6 @@
 {
   "slot_id": "arithmetic",
-  "run_id": "arithmetic-step-1205-0048",
+  "run_id": "arithmetic-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 64,
@@ -20,14 +20,14 @@
     "Y": 16,
     "C": 16
   },
-  "artifact_sha256": "fc74cf400e1ea42c8d38599b5764f5d50662477e5bbf5bc054bc251f9697b3bc",
+  "artifact_sha256": "e2824760f23779ec52c154e62198110f7402294fe725bd11e33d3cfc6212d822",
   "block_count": 14845,
   "size": [
     160,
     48,
     176
   ],
-  "ran_at": "2026-12-04T17:45:00.859794Z",
+  "ran_at": "2026-12-06T20:02:49.296392Z",
   "gates": [
     {
       "name": "profile_box",

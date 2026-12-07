@@ -1,6 +1,6 @@
 {
   "slot_id": "board_phases",
-  "run_id": "board_phases-sprint-1205-1711",
+  "run_id": "board_phases-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 18,
@@ -32,14 +32,14 @@
     "F6_OUT": 256,
     "F7_OUT": 256
   },
-  "artifact_sha256": "13c097291f50b74a0ba86413f60c573b0bbe692e1bf97186d34b4bb57420fb78",
+  "artifact_sha256": "ba8bc0d70928c8a4bcf9870122e382f42fafe0629a28a3e24557890c71c54abc",
   "block_count": 5860,
   "size": [
     180,
     48,
     240
   ],
-  "ran_at": "2026-12-05T10:35:39.982101Z",
+  "ran_at": "2026-12-06T21:44:54.642436Z",
   "gates": [
     {
       "name": "function",

@@ -1,6 +1,6 @@
 {
   "slot_id": "a_flags",
-  "run_id": "a_flags-sprint-1205-0214",
+  "run_id": "a_flags-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 51,
@@ -22,14 +22,14 @@
     "Z": 2,
     "C": 2
   },
-  "artifact_sha256": "13a29b3db1fb083deac9d6b956f62fd83070fd44e901468020bacd60475e2c26",
+  "artifact_sha256": "ef7e235d4c411a49ffeb58c1f9dc3551c8f0bd01dcf3d476f5e511019381bc9d",
   "block_count": 30304,
   "size": [
     180,
     44,
     448
   ],
-  "ran_at": "2026-12-04T19:14:19.490188Z",
+  "ran_at": "2026-12-06T20:46:58.922681Z",
   "gates": [
     {
       "name": "profile_box",

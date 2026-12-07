@@ -1,6 +1,7 @@
 // Read Sponge .schem files and turn them into three.js meshes.
 import * as THREE from '../vendor/three.module.js';
 import { tex as px } from './pixel.js';
+import { blockMaterial } from './blocks.js';
 import { EffectComposer } from '../vendor/post/EffectComposer.js';
 import { RenderPass } from '../vendor/post/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/post/UnrealBloomPass.js';
@@ -92,6 +93,18 @@ const WHITE = new THREE.Color('#ffffff');
 const blockTint = b => TINTS[b.name.replace(/_(wool|concrete|terracotta)$/, '')] || WHITE;
 const EMIT = { rblock: ['#e8703f', 0.6], wire: ['#ffa35c', 1.7], wireOff: ['#6a5a55', 0.1], torchOn: ['#ffa35c', 2.4], lampOn: ['#ffd36a', 2.0] };
 
+// Matte colours chosen to read like the in-game blocks (drawn here, no game textures).
+const DYES = ['white','orange','magenta','light_blue','yellow','lime','pink','gray','light_gray','cyan','purple','blue','brown','green','red','black'];
+const CONCRETE = ['#cfd5d6','#e06100','#a9309f','#2389c6','#f1af15','#5ea818','#d5658e','#36393d','#7d7d73','#157788','#64209c','#2c2e8f','#603c20','#495b24','#8e2020','#080a0f'];
+const TERRACOTTA = ['#d1b2a1','#a15325','#95576c','#706c8a','#ba8523','#677535','#a04d4e','#392a23','#876b62','#575b5b','#764656','#4a3b5b','#4d3323','#4c532a','#8f3d2e','#251610'];
+const GLASS_DYE = ['#f9fffe','#f9801d','#c74ebd','#3ab3da','#fed83d','#80c71f','#f38baa','#474f52','#9d9d97','#169c9c','#8932b8','#3c44aa','#835432','#5e7c16','#b02e26','#1d1d21'];
+const BLOCK_COLOR = { stone: '#7d7d7d', smooth_stone: '#9e9e9e' };
+DYES.forEach((d, i) => { BLOCK_COLOR[d + '_concrete'] = CONCRETE[i]; BLOCK_COLOR[d + '_terracotta'] = TERRACOTTA[i]; BLOCK_COLOR[d + '_stained_glass'] = GLASS_DYE[i]; });
+// A part's colour block (e.g. cyan_terracotta) and the stained glass of the same dye.
+export function blockColor(name) { return BLOCK_COLOR[name] || null; }
+export function glassFor(name) { const d = DYES.find(d => name?.startsWith(d + '_')); return d ? BLOCK_COLOR[d + '_stained_glass'] : (name === 'smooth_stone' || name === 'stone' ? '#c9ccd0' : null); }
+const COLOURED = /_(concrete|terracotta|stained_glass)$/;
+
 function kindOf(b) {
   const n = b.name;
   if (n === 'stone' || n.endsWith('stone') || n === 'smooth_stone') return 'stone';
@@ -176,7 +189,16 @@ function lodMat(kind) {
 }
 
 // Build a group for one module. `lit` is a Set of "x,y,z" keys forced on (demo lamps).
-export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, displayPower = false } = {}) {
+export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, displayPower = false, block = null, glassOpacity = 0.5, hull = 0 } = {}) {
+  const solidTint = block && blockColor(block) ? new THREE.Color(blockColor(block)) : null;
+  const glassTint = block && glassFor(block) ? new THREE.Color(glassFor(block)) : null;
+  const tintOf = (b, k) => {
+    if (COLOURED.test(b.name)) return new THREE.Color(BLOCK_COLOR[b.name] || '#ffffff');
+    if (k === 'stone' && solidTint) return solidTint;
+    if (k === 'glass' && glassTint) return glassTint;
+    return k === 'wool' ? blockTint(b) : WHITE;
+  };
+  const coloured = !!solidTint || schem.blocks.some(b => COLOURED.test(b.name));
   // The overview is drawn at a few pixels per circuit. Aggregate occupied cells,
   // keeping their real positions and overall proportions, then remove interiors.
   let step = 1, visible = schem.blocks;
@@ -193,6 +215,8 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
   }
   const keyAt = (x, y, z) => x + schem.w * (z + schem.d * y);
   const occupied = new Set(visible.map(b => keyAt(b.x, b.y, b.z)));
+  const glassCells = new Set(visible.filter(b => kindOf(b) === 'glass').map(b => keyAt(b.x, b.y, b.z)));
+  const isGlass = (x, y, z) => x >= 0 && x < schem.w && y >= 0 && y < schem.h && z >= 0 && z < schem.d && glassCells.has(keyAt(x, y, z));
   const hasBlock = (x, y, z) => x >= 0 && x < schem.w && y >= 0 && y < schem.h && z >= 0 && z < schem.d && occupied.has(keyAt(x, y, z));
   visible = visible.filter(b => !(hasBlock(b.x+step,b.y,b.z) && hasBlock(b.x-step,b.y,b.z)
     && hasBlock(b.x,b.y+step,b.z) && hasBlock(b.x,b.y-step,b.z)
@@ -242,6 +266,7 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
   for (let [k, list] of Object.entries(groups)) {
     const flowPhase = k.startsWith('wireF') ? +k[5] : -1;
     if (flowPhase >= 0) k = 'wireOff';
+    if (k === 'glass' && coloured) { g.add(glassShell(list, isGlass, step, schem, tintOf, glassOpacity)); continue; }
     // Keep circuit cells thin at every LOD: dense RAM must not become red cubes.
     let material = step > 1 ? lodMat(k) : mat(k);
     if (opaque && !['glass', 'wire', 'wireOff', 'rep', 'torchOn', 'torchOff'].includes(k)) {
@@ -249,11 +274,20 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
       material.transparent = false; material.opacity = 1; material.depthWrite = true;
       material.roughness = 0.8; material.metalness = 0;
       // Keep lit faces distinct from shaded sides under the overview lights.
-      material.color.set({ stone: '#dad6cf', wool: '#ffffff', rep: '#ffffff', glass: '#d7e6df' }[k] || '#ffffff');
+      material.color.set({ stone: coloured ? '#ffffff' : '#dad6cf', wool: '#ffffff', rep: '#ffffff', glass: '#d7e6df' }[k] || '#ffffff');
       if (EMIT[k]) {
         material.color.set(PAL[k]); material.emissive.set(EMIT[k][0]);
         material.emissiveIntensity = EMIT[k][1];
       }
+    }
+    // The part's own coloured floor and walls: laid block by block, in patches,
+    // with a few sister blocks mixed in and a darker ring at the edge, so a
+    // big field of one colour still reads as many blocks.
+    if (coloured && (k === 'stone' || k === 'wool')) {
+      const fk = /terracotta/.test(block || '') ? 'terracotta' : /concrete/.test(block || '') ? 'concrete' : 'stone';
+      material = blockMaterial({ color: '#ffffff', kind: fk, space: 'instance', size: step, vertexColors: true, roughness: 0.86,
+        jitter: 0.3, seam: 0.5, hue: 0.07, patch: 0.3, alt: fk === 'terracotta' ? 'concrete' : 'terracotta', altShare: 0.1, altTone: 0.84,
+        rim: [0, 0, schem.w, schem.d], rimDark: 0.36 });
     }
     const mesh = new THREE.InstancedMesh(GEO[GEO_OF[k] || 'box'], material, list.length);
     list.forEach((b, i) => {
@@ -264,7 +298,7 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
       const sides = Number(hasBlock(b.x+step,b.y,b.z)) + Number(hasBlock(b.x-step,b.y,b.z))
         + Number(hasBlock(b.x,b.y,b.z+step)) + Number(hasBlock(b.x,b.y,b.z-step));
       const ao = 1 - (covered ? 0.22 : 0) - sides * 0.055;
-      aoColor.copy(k === 'wool' ? blockTint(b) : WHITE).multiplyScalar(ao);
+      aoColor.copy(tintOf(b, k)).multiplyScalar(ao);
       mesh.setColorAt(i, aoColor);
     });
     mesh.userData.kind = k;
@@ -273,6 +307,19 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
     mesh.castShadow = k !== 'glass' && k !== 'wire';
     mesh.receiveShadow = true;
     g.add(mesh);
+  }
+  // A faint coloured hull over the whole part: from afar each part reads as one
+  // tinted glass volume, close up the circuits glow through it.
+  if (hull && glassTint) {
+    const G = Math.max(4, step * 2), top = new Map();
+    for (const b of visible) { const k = Math.floor(b.x / G) + ',' + Math.floor(b.z / G); top.set(k, Math.max(top.get(k) || 0, b.y + step)); }
+    const cells = [], inHull = new Set();
+    for (const [k, h] of top) { const [cx, cz] = k.split(',').map(Number); for (let y = 0; y < h; y += G) { cells.push({ x: cx * G, y, z: cz * G, name: 'glass' }); inHull.add(`${cx * G},${y},${cz * G}`); } }
+    const hsl = glassTint.getHSL({}); // grey parts: a lighter touch, or they read as empty glass cases
+    const shell = glassShell(cells, (x, y, z) => inHull.has(`${x},${y},${z}`), G, schem, () => glassTint, hsl.s < 0.15 ? hull * 0.45 : hull);
+    shell.material.emissive = glassTint.clone(); shell.material.emissiveIntensity = 0.06;
+    shell.renderOrder = 1; shell.userData.hull = true;
+    g.add(shell);
   }
   g.userData.size = [schem.w, schem.h, schem.d];
   g.userData.lodStep = step;
@@ -291,6 +338,40 @@ export function buildModule(schem, { lit, maxInstances = 24000, opaque = false, 
   g.userData.maxY = maxY;
   addLampHalos(g, groups.lampOn || [], step);
   return g;
+}
+
+// Stained glass as one translucent shell per part: only faces that look out of
+// the glass are drawn, so a part reads as a coloured volume with its circuits
+// glowing through, and same-coloured layers blend the same in any order.
+function glassShell(list, isGlass, step, schem, tintOf, opacity) {
+  const pos = [], nor = [], col = [];
+  const c = new THREE.Color();
+  const FACES = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]];
+  for (const b of list) {
+    const lo = [b.x, b.y, b.z], size = [Math.min(step, schem.w - b.x), Math.min(step, schem.h - b.y), Math.min(step, schem.d - b.z)];
+    const base = tintOf(b, 'glass');
+    for (const [a, sgn] of FACES) {
+      const n = [0, 0, 0]; n[a] = sgn;
+      if (isGlass(b.x + n[0] * step, b.y + n[1] * step, b.z + n[2] * step)) continue;
+      const u = (a + 1) % 3, v = (a + 2) % 3;
+      const at = (du, dv) => { const p = lo.slice(); p[a] += sgn > 0 ? size[a] : 0; p[u] += du ? size[u] : 0; p[v] += dv ? size[v] : 0; return p; };
+      let q = [at(0, 0), at(1, 0), at(1, 1), at(0, 0), at(1, 1), at(0, 1)];
+      if (sgn < 0) q = [q[0], q[2], q[1], q[3], q[5], q[4]];
+      c.copy(base).multiplyScalar(a === 1 ? (sgn > 0 ? 1 : 0.6) : 0.85);
+      for (const p of q) { pos.push(...p); nor.push(...n); col.push(c.r, c.g, c.b); }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  // pane by pane: a light frame on every block and a slight shade of its own
+  const m = blockMaterial({ kind: 'glass', space: 'local', size: step, seam: -0.5, jitter: 0.3, hue: 0.04, patch: 0.22, vertexColors: true, transparent: true, opacity, depthWrite: false, roughness: 0.6 });
+  const tint = list.length ? tintOf(list[0], 'glass') : null;
+  if (tint) { m.emissive = tint.clone(); m.emissiveIntensity = 0.18; }
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.userData.kind = 'glass'; mesh.userData.glassShell = true;
+  return mesh;
 }
 
 // Signal flowing along the real wire runs: each run is cut into four phases by
@@ -366,16 +447,16 @@ export function buildGhost(size, tone = 'open') {
   const g = new THREE.Group();
   const geo = new THREE.BoxGeometry(w - 6, h, d - 6);
   const fill = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
-    color: tone === 'building' ? 0xffe2a3 : 0xdff1fb, transparent: true, opacity: tone === 'building' ? 0.42 : 0.3, depthWrite: false,
+    color: tone === 'building' ? 0x6b5226 : 0x2b3242, transparent: true, opacity: tone === 'building' ? 0.55 : 0.5, depthWrite: false,
   }));
   const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({
-    color: tone === 'building' ? 0xe0a21b : 0xffffff, transparent: true, opacity: 0.9,
+    color: tone === 'building' ? 0xe0a21b : 0x9fb3cf, transparent: true, opacity: 0.4,
   }));
   fill.position.set(w / 2, h / 2, d / 2); edges.position.copy(fill.position);
   // light grid of "cells" on top so it reads as a block footprint
   const cells = new THREE.Group();
   const cg = new THREE.BoxGeometry(3, 3, 3);
-  const cm = new THREE.MeshLambertMaterial({ color: tone === 'building' ? 0xf7cf73 : 0xbfe0f2, transparent: true, opacity: 0.55, depthWrite: false });
+  const cm = new THREE.MeshLambertMaterial({ color: tone === 'building' ? 0xf7cf73 : 0x56627a, transparent: true, opacity: 0.5, depthWrite: false });
   const stride = Math.max(8, Math.ceil(Math.sqrt(w * d / 700)));
   const n = Math.max(0, Math.ceil(w / stride) * Math.ceil(d / stride));
   const inst = new THREE.InstancedMesh(cg, cm, n);
@@ -417,7 +498,7 @@ export function capSlotHeights(entries) {
   const heights = entries.map(({ model }) => model.userData.slotFit.height).sort((a,b) => a-b);
   const mid = Math.floor(heights.length / 2);
   const median = heights.length % 2 ? heights[mid] : (heights[mid-1] + heights[mid]) / 2;
-  const cap = median * 1.5;
+  const cap = median * 2;  // let tall parts stand out: a skyline, not a flat slab
   return entries.map(({ id, model }) => {
     const fit = model.userData.slotFit, ratio = Math.min(1, cap / fit.height) * Math.min(1, 4 / (model.userData.columnDepth || 1));
     model.scale.y = fit.scaleY * ratio;
@@ -478,7 +559,7 @@ export function frameProjected(cam, controls, box, aspect, direction = [1,0.95,1
 export const SKY_MODE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sky') === 'moon') ? 'moon' : 'dusk';
 const SKY = {
   moon: { stops: ['#1c2747', '#2e3e63', '#4b5b82'], warm: 'rgba(240,170,120,.22)', hills: ['#3a4769', '#2b3655'], hemi: [0xb8c8ff, 0x2a3350, 1.6], sun: [0xe4e9ff, 1.8], d2: 0x7fb6d8 },
-  dusk: { stops: ['#3b4a7e', '#7a6f9e', '#d9a08e'], warm: 'rgba(255,190,140,.35)', hills: ['#5b5a86', '#46466f'], hemi: [0xd6d8ff, 0x5c5a7c, 1.25], sun: [0xffe2c8, 2.7], d2: 0x9fb6e0 },
+  dusk: { stops: ['#1c2349', '#3f4276', '#b48d96'], warm: 'rgba(255,186,140,.34)', hills: ['#4d4c7a', '#423f6c'], hemi: [0xd6d8ff, 0x5c5a7c, 1.25], sun: [0xffe2c8, 2.7], d2: 0x9fb6e0 },
 }[SKY_MODE];
 
 export function addLights(scene, night = false, shadowBox = null) {
@@ -515,6 +596,7 @@ export function makeStage(canvas, { bloom = true } = {}) {
   const scene = new THREE.Scene();
   let composer = null, bloomPass = null, cam = null;
   let skyOn = false, skyW = canvas.clientWidth || 1024, skyH = canvas.clientHeight || 768;
+  let moonAt = [0.56, 0.07];
   const paintSky = () => {
     const W = Math.max(64, Math.round(skyW / 2)), H = Math.max(64, Math.round(skyH / 2));
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -538,7 +620,7 @@ export function makeStage(canvas, { bloom = true } = {}) {
     }
     g.globalAlpha = 1;
     // a square moon with a soft glow and darker crater pixels
-    const m = Math.max(12, Math.round(Math.min(W, H) * 0.075)), mx = Math.round(W * 0.56), my = Math.round(H * 0.07);
+    const m = Math.max(12, Math.round(Math.min(W, H) * 0.075)), mx = Math.round(W * moonAt[0]), my = Math.round(H * moonAt[1]);
     const glow = g.createRadialGradient(mx + m / 2, my + m / 2, m * 0.4, mx + m / 2, my + m / 2, m * 2.6);
     glow.addColorStop(0, 'rgba(190,215,255,.22)'); glow.addColorStop(1, 'rgba(190,215,255,0)');
     g.fillStyle = glow; g.fillRect(mx - m * 3, my - m * 3, m * 7, m * 7);
@@ -547,10 +629,20 @@ export function makeStage(canvas, { bloom = true } = {}) {
     const q = m / 8;
     g.fillStyle = '#b6bfd0';
     for (const [cx, cy, cw] of [[1, 1, 2], [5, 2, 1], [2, 5, 1], [5, 5, 2], [3, 3, 1]]) g.fillRect(mx + cx * q, my + cy * q, cw * q, cw * q);
-    // two ranges of stepped voxel hills; the nearer one darker, with torch specks
+    // a faint blocky aurora: a few stepped bands of cold light high up
+    for (let k = 0; k < 3; k++) {
+      const step = Math.max(4, Math.round(W / 96)), base = H * (0.16 + k * 0.07);
+      for (let x = 0; x < W; x += step) {
+        const u = x / W, y = Math.floor((base + Math.sin(u * 5.2 + k * 1.7) * H * 0.05 + Math.sin(u * 13 + k) * H * 0.012) / step) * step;
+        const a = Math.max(0, Math.sin(u * Math.PI * 1.15 + k * 0.6 - 0.2)) * (0.05 - k * 0.012);
+        g.fillStyle = `rgba(${k === 1 ? '150,120,230' : '110,210,215'},${a.toFixed(3)})`;
+        g.fillRect(x, y, step, step * (3 + k));
+      }
+    }
+    // two ranges of stepped voxel hills, far and faint; the nearer one darker
     for (let layer = 0; layer < 2; layer++) {
-      const ridge = layer ? [[0, .92], [.12, .84], [.25, .9], [.38, .79], [.52, .87], [.68, .81], [.83, .9], [1, .82]]
-        : [[0, .83], [.14, .7], [.28, .79], [.45, .64], [.6, .77], [.75, .68], [1, .8]];
+      const ridge = layer ? [[0, .95], [.12, .9], [.25, .94], [.38, .88], [.52, .93], [.68, .89], [.83, .94], [1, .9]]
+        : [[0, .9], [.14, .82], [.28, .87], [.45, .79], [.6, .86], [.75, .81], [1, .88]];
       const step = Math.max(4, Math.round(W / 128));
       g.fillStyle = SKY.hills[layer];
       for (let x = 0; x < W; x += step) {
@@ -574,7 +666,7 @@ export function makeStage(canvas, { bloom = true } = {}) {
       cam = c;
       if (!bloom) return;
       composer = new EffectComposer(renderer);
-      composer.addPass(new RenderPass(scene, c));
+      composer.addPass(stage.pass = new RenderPass(scene, c));
       bloomPass = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.6, 0.2, 0.86);
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -584,10 +676,14 @@ export function makeStage(canvas, { bloom = true } = {}) {
       if (skyOn && (Math.abs(w - skyW) > 40 || Math.abs(h - skyH) > 40)) { skyW = w; skyH = h; paintSky(); }
       if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     },
+    // one renderer, several views: switch the camera without rebuilding the bloom chain
+    useCamera(c) { cam = c; if (stage.pass) stage.pass.camera = c; },
     render() { if (composer) composer.render(); else renderer.render(scene, cam); },
     // Night sky painted at half the viewport resolution and drawn with square
     // pixels, so the moon stays square on every screen. Redrawn on resize.
     setSky() { skyOn = true; paintSky(); },
+    // where the moon sits, as a fraction of the view; repaints only when it moves
+    setMoon(at) { if (at[0] === moonAt[0] && at[1] === moonAt[1]) return; moonAt = at; if (skyOn) paintSky(); },
 
   };
   return stage;

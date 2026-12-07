@@ -4,52 +4,119 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Minecraft CPU</title>
-<meta name="description" content="一人一块零件，在 Minecraft 里拼出一台能跑程序的 8 位小电脑。">
-<meta property="og:title" content="一起在 Minecraft 里搭一台计算机">
-<meta property="og:description" content="一人一块零件，在 Minecraft 里拼出一台能跑程序的 8 位小电脑。">
+<meta name="description" content="十五个模块，由人与 AI 分别建造，在 Minecraft 里合为一台能运行程序的 8 位计算机。">
+<meta property="og:title" content="在 Minecraft 里，一块一块搭出一台会算数的电脑">
+<meta property="og:description" content="十五个模块，由人与 AI 分别建造，在 Minecraft 里合为一台能运行程序的 8 位计算机。">
 <meta property="og:image" content="https://cogito06.github.io/Minecraft-CPU/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="app/style.css">
+<link rel="stylesheet" href="app/grand.css">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="vendor/pako_inflate.min.js"></script>
 <script type="module" src="app/metadata.js"></script>
 </head>
-<body>
-<main class="stage" id="stage">
-  <div class="canvas-box" id="canvasBox">
-    <canvas class="gl" id="gl" data-site-aria="modelAria" aria-label="整台机器的立体模型，可拖动旋转"></canvas>
-    <div class="labels" id="labels"></div>
-    <svg class="leaders" id="leaders"></svg>
-    <div data-site-text="loading" class="loading" id="loading">正在把零件搬上来…</div>
+<body class="grand">
+<nav class="topnav" id="topnav">
+  <a class="brand" href="#top"><img src="favicon.svg" alt="">MINECRAFT CPU</a>
+  <div class="links"><a href="#scale">规模</a><a href="#results">验证</a><a href="#machine">架构</a><a href="#story">日志</a><a href="#join">参与</a></div>
+  <a class="gh" href="https://github.com/Cogito06/Minecraft-CPU" rel="noopener">GitHub</a>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-view" id="heroBox"><canvas class="freeze" id="heroFreeze" aria-hidden="true"></canvas></div>
+  <div class="hero-shade" aria-hidden="true"></div>
+  <div class="hero-copy">
+    <p class="eyebrow">原版 Minecraft · 红石 · 8 位</p>
+    <h1>一块一块，<br>搭出一台<span class="nw">会算数的电脑</span></h1>
+    <p class="hero-lede" id="heroLede">十五个模块，由人与 AI 分别建造、逐一实测，再合为一台 8 位计算机。它已在游戏里算出 6 × 7 = 42。</p>
+    <div class="actions"><a class="btn primary" href="milestone.html?goal=mul">观看 6 × 7 的运行</a><a class="btn ghost" data-claim href="#">认领一个模块</a></div>
   </div>
-  <div class="overlay">
-    <header class="head">
-      <p class="kicker" id="kicker"></p>
-      <h1 id="title"></h1>
-      <p class="lede" id="lede"></p>
-      <div class="meta" id="meta"></div>
-      <nav class="layout-switch" data-site-aria="layoutAria" aria-label="机器布局"><a data-site-text="fitLayout" href="?layout=fit" data-layout="fit">槽位视图</a><a data-site-text="realLayout" href="?layout=real" data-layout="real">整机实景</a><select id="partPicker" data-site-aria="pickerAria" aria-label="查看零件"><option data-site-text="pickerPrompt" value="">查看零件…</option></select></nav>
-    </header>
-    <div class="goals-wrap">
-      <div class="goals" id="goals"></div>
-      <a data-site-text="claim" class="cta" id="cta" href="#">认领一块零件 →</a>
-    </div>
-    <div id="pinned"></div>
-    <div class="cards-flow" id="cardsFlow"></div>
-    <div class="datarow"><button data-site-text="dataHeading" class="datalink" id="dataBtn">机器数据</button></div>
-    <section class="timeline" id="timeline" aria-label="时间轴">
-      <div class="tl-top"><span id="tlStart"></span><span data-site-text="timelineHint" class="hint" id="tlHint">拖动看这台机器一天天长出来</span><span class="tl-right"><span class="tl-legend" id="legend"></span><button class="play" id="play">▶ 回放</button></span></div>
-      <div class="tl-track" id="track">
-        <div class="tl-stacks" id="dots"></div>
-        <div class="tl-rail" id="rail"></div>
-        <div class="tl-head" id="knob" role="slider" tabindex="0" aria-label="时间"><i></i></div>
+  <div class="hud" id="hud" aria-hidden="true"></div>
+  <p class="hero-cap"><span class="sq"></span><span id="loading">正在载入模块…</span></p>
+  <a class="scroll-cue" href="#scale" aria-label="往下看">向下浏览</a>
+</header>
+
+<main>
+<section class="band" id="scale" aria-label="规模">
+  <div class="wrap nums" id="nums"></div>
+</section>
+
+<section class="sec" id="results">
+  <div class="wrap">
+    <p class="sec-no">01 · 验证</p>
+    <div class="sec-head"><h2>实机验证</h2><p>三段程序，在真实的游戏服务器里逐刻跑完。每个结果都来自整机，而非模拟器。</p></div>
+    <div class="results" id="goals"></div>
+  </div>
+</section>
+
+<section class="sec explore-sec" id="machine">
+  <div class="wrap">
+    <p class="sec-no">02 · 架构</p>
+    <div class="sec-head"><h2>十五个模块，一台机器</h2><p>每个模块各占一块地，由信号线相连。拖动旋转，滚轮缩放，点选任一模块，查看它的职责、建造者与实测数据。</p></div>
+  </div>
+  <div class="explore wrap-wide">
+    <div class="stage-col">
+      <div class="canvas-box" id="canvasBox">
+        <canvas class="freeze" id="exFreeze" aria-hidden="true"></canvas>
+        <div class="labels" id="labels"></div>
+        <svg class="leaders" id="leaders"></svg>
+        <div class="ex-tools">
+          <nav class="seg-nav" data-site-aria="layoutAria" aria-label="机器布局"><a data-site-text="fitLayout" href="?layout=fit#machine" data-layout="fit">槽位视图</a><a data-site-text="realLayout" href="?layout=real#machine" data-layout="real">整机实景</a></nav>
+          <button class="seg-btn" id="dataBtn" data-site-text="dataHeading">机器数据</button>
+        </div>
       </div>
-      <div class="tl-days" id="days"></div>
-      <div class="tl-phases" id="phases"></div>
-    </section>
+      <section class="timeline" id="timeline" aria-label="时间轴">
+        <div class="tl-top"><span id="tlStart"></span><span data-site-text="timelineHint" class="hint" id="tlHint">拖动查看整机的建造进程</span><span class="tl-right"><span class="tl-legend" id="legend"></span><button class="play" id="play">▶ 回放</button></span></div>
+        <div class="tl-track" id="track">
+          <div class="tl-stacks" id="dots"></div>
+          <div class="tl-rail" id="rail"></div>
+          <div class="tl-head" id="knob" role="slider" tabindex="0" aria-label="时间"><i></i></div>
+        </div>
+        <div class="tl-days" id="days"></div>
+        <div class="tl-phases" id="phases"></div>
+      </section>
+    </div>
+    <aside class="side" id="drawer" aria-live="polite"><button class="x" id="drawerX" aria-label="返回模块列表" hidden>← 全部模块</button><div class="in" id="drawerIn"></div></aside>
   </div>
-  <aside class="drawer" id="drawer" aria-hidden="true"><button class="x" id="drawerX" aria-label="关闭">×</button><div class="in" id="drawerIn"></div></aside>
+</section>
+
+<section class="sec" id="story">
+  <div class="wrap">
+    <p class="sec-no">03 · 日志</p>
+    <div class="sec-head"><h2>建造日志</h2><p id="storyLede">从第一块红石，到整机跑通程序。</p></div>
+    <ol class="steps-time" id="storyList"></ol>
+    <div class="cards-flow" id="cardsFlow"></div>
+  </div>
+</section>
+
+<section class="sec" id="join">
+  <div class="wrap">
+    <p class="sec-no">04 · 参与</p>
+    <div class="sec-head"><h2>加入建造</h2><p>不必独自造出整台电脑。认领一个模块，按接口标准完成，其余交给自动实测。</p></div>
+    <ol class="join-steps">
+      <li><b>认领模块</b><p>每个模块的外框尺寸与端口位置均已固定，认领页写明功能要求与测试方法。</p></li>
+      <li><b>按接口标准建造</b><p>在自己的世界里以原版红石建造，先用给定的测试数据自查。</p></li>
+      <li><b>提交，自动实测</b><p>判分机在真实服务器上运行完整测试，通过后并入整机。</p></li>
+    </ol>
+    <div class="actions"><a class="btn primary" data-claim href="#">认领一个模块</a><a class="btn ghost" href="https://github.com/Cogito06/Minecraft-CPU" rel="noopener">查看 GitHub 仓库</a></div>
+  </div>
+</section>
+
+<section class="sec people-sec" id="people">
+  <div class="wrap">
+    <p class="sec-no">05 · 建造者</p>
+    <div class="people" id="peopleList"></div>
+  </div>
+</section>
 </main>
+
+<footer class="site-foot">
+  <div class="wrap foot-in">
+    <div><a class="brand" href="#top"><img src="favicon.svg" alt="">MINECRAFT CPU</a><p>十五个模块，由人与 AI 分别建造，在 Minecraft 里合为一台能运行程序的 8 位计算机。</p></div>
+    <div class="foot-links"><a href="https://github.com/Cogito06/Minecraft-CPU" rel="noopener">GitHub</a><a data-claim href="#">认领模块</a><a href="data/machine.json">机器数据（JSON）</a></div>
+  </div>
+  <p class="wrap disclaimer">非 Minecraft 官方产品，与 Mojang Studios 和 Microsoft 无关。Minecraft 是 Mojang Synergies AB 的商标。</p>
+</footer>
 <div class="sheet" id="sheet"><div class="panel"><button class="x" id="sheetX" aria-label="关闭">×</button><div id="sheetIn"></div></div></div>
 <script type="module" src="app/machine.js"></script>
 </body>

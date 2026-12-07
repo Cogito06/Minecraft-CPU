@@ -1,6 +1,6 @@
 {
   "slot_id": "pc",
-  "run_id": "pc-sprint-1205-1452",
+  "run_id": "pc-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 50,
@@ -18,14 +18,14 @@
   "budget_rt": {
     "Q": 2
   },
-  "artifact_sha256": "d4e35f82faabc3bc1ea42ea3ff5267f8fcf17bb9d615431976160ba936c20b33",
+  "artifact_sha256": "31017060b85037e56f4a55c84cbfa60dc7848e640207f41456be20540e900ff3",
   "block_count": 29830,
   "size": [
     180,
     44,
     472
   ],
-  "ran_at": "2026-12-05T07:35:34.871932Z",
+  "ran_at": "2026-12-06T21:30:02.210474Z",
   "gates": [
     {
       "name": "profile_box",

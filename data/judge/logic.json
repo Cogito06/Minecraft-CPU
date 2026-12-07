@@ -1,6 +1,6 @@
 {
   "slot_id": "logic",
-  "run_id": "logic-sprint-1205-0407",
+  "run_id": "logic-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 64,
@@ -18,14 +18,14 @@
   "budget_rt": {
     "Y": 4
   },
-  "artifact_sha256": "ff1e2a650491ebc6863280d6f8e01385ed5056ece144a3ad6820c447e58e3168",
+  "artifact_sha256": "f207eaa39dd67320b122b2f603220a000135db676149610b93af4d9b6cab6f5d",
   "block_count": 5178,
   "size": [
     68,
     16,
     114
   ],
-  "ran_at": "2026-12-04T20:14:16.247170Z",
+  "ran_at": "2026-12-06T19:28:22.320170Z",
   "gates": [
     {
       "name": "profile_box",

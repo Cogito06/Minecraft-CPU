@@ -1,6 +1,6 @@
 {
   "slot_id": "shifter",
-  "run_id": "shifter-sprint-1205-0407",
+  "run_id": "shifter-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 64,
@@ -20,14 +20,14 @@
     "Y": 2,
     "C": 2
   },
-  "artifact_sha256": "a0c4d36243d3f6be7f0ca375e790bce32ba36c736be459dc0f023f6df9c849a2",
+  "artifact_sha256": "eba9a43a42e97ddd2bb4fb1f912fda983d3d88f09b410e372cfe18713ff4e68e",
   "block_count": 2434,
   "size": [
     52,
     19,
     62
   ],
-  "ran_at": "2026-12-04T20:21:07.321317Z",
+  "ran_at": "2026-12-06T19:35:14.005705Z",
   "gates": [
     {
       "name": "profile_box",

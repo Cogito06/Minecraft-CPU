@@ -340,3 +340,31 @@ def test_archived_copy_with_wrong_fingerprint_is_not_used(workspace):
     schematic(repo / 'modules/arithmetic/module.schem', solid=3)
     result = sync.sync(repo, out)
     assert not result['arithmetic']['model']
+
+
+def test_whole_machine_size_comes_from_export_and_audit(tmp_path):
+    assert sync.whole_machine(tmp_path) == {}
+    schematic(tmp_path / 'machine.schem', solid=2)
+    (tmp_path / 'machine.offline-check.json').write_text(json.dumps(
+        {'connectivity': {'sink_bits': 5, 'connected_isolated_sink_bits': 4}}), encoding='utf-8')
+    assert sync.whole_machine(tmp_path) == {'blocks': 2, 'size': [3, 1, 1], 'signal_lines': 5, 'signal_lines_connected': 4}
+
+
+def test_dry_run_does_not_replace_the_last_real_verdict(workspace):
+    repo, out = workspace
+    model = repo / 'modules/arithmetic/module.schem'
+    real = {'slot_id': 'arithmetic', 'run_id': 'real', 'status': 'PASS', 'cases_run': 4,
+            'artifact_sha256': sync.sha256(model), 'ran_at': '2026-12-05T10:00:00Z'}
+    older = dict(real, run_id='older', status='FAIL', ran_at='2026-12-04T10:00:00Z')
+    dry = {'slot_id': 'arithmetic', 'run_id': 'dry', 'status': 'DRY_RUN', 'cases_run': 0, 'ran_at': '2026-12-06T10:00:00Z'}
+    for run in (real, older, dry):
+        sync.write_json(repo / f'runs/arithmetic/{run["run_id"]}/summary.json', run)
+    sync.write_json(repo / 'runs/arithmetic/latest.json', dry)
+    result = sync.sync(repo, out)
+    assert sync.read_json(out / 'data/judge/arithmetic.json')['run_id'] == 'real'
+    assert result['arithmetic']['model'] is True
+    # with no real run at all, the dry run is still shown as it is
+    for run in ('real', 'older'):
+        (repo / f'runs/arithmetic/{run}/summary.json').unlink()
+    sync.sync(repo, out)
+    assert sync.read_json(out / 'data/judge/arithmetic.json')['status'] == 'DRY_RUN'

@@ -1,6 +1,6 @@
 {
   "slot_id": "board_result",
-  "run_id": "board_result-sprint-1205-1922",
+  "run_id": "board_result-color-1207",
   "tier": "PRECHECK",
   "status": "PASS",
   "cases_total": 64,
@@ -20,14 +20,14 @@
     "RESULT": 256,
     "C_RESULT": 256
   },
-  "artifact_sha256": "9cc4cc3af9c73f8bdafd9b003aef8cf4df466d6ec58480bae5c08cc62db4ea9f",
+  "artifact_sha256": "c14abb8f1a300ecaa387f46ecbe06d5e0f9ffa30cc0fa1f536580d2679e27461",
   "block_count": 35149,
   "size": [
     180,
     48,
     400
   ],
-  "ran_at": "2026-12-05T11:58:40.729773Z",
+  "ran_at": "2026-12-06T22:58:06.749024Z",
   "gates": [
     {
       "name": "function",

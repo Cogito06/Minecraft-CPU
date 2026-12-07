@@ -1,6 +1,6 @@
 import { makeIsland, islandUnit } from './world.js';
 import { motion, slateTexture, signalLight, beacons } from './night.js';
-import { THREE, loadSchem, buildModule, makeIsoCamera, frame, frameProjected, addLights, project, makeStage, flowWires } from './voxel.js';
+import { THREE, blockColor, loadSchem, buildModule, makeIsoCamera, frame, frameProjected, addLights, project, makeStage, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
 
@@ -9,7 +9,7 @@ const id = new URLSearchParams(location.search).get('id');
 const data = await D.loadAll();
 const M = data.machine;
 const slot = M.slots.find((s) => s.id === id);
-if (!slot) { root.innerHTML = '<p class="crumb"><a href="index.html">← 回到整台机器</a></p><h1>没有这块零件</h1>'; throw new Error('no slot'); }
+if (!slot) { root.innerHTML = '<p class="crumb"><a href="index.html">← 返回整机</a></p><h1>没有这个模块</h1>'; throw new Error('no slot'); }
 const rep = data.reports[id];
 const judge = data.judge[id];
 const state = D.stateAt(data);
@@ -24,8 +24,8 @@ try { if (data.index.slots?.[id]?.model) schem = await loadSchem(`models/${id}.s
 function badge() {
   if (judge?.provisional && judge.status === 'PASS') return '<span class="badge">实测通过</span>';
   if (judge?.status === 'PASS' && judge.tier === 'PASS') return '<span class="badge">完整测试已通过</span>';
-  if (judge?.status === 'PASS') return `<span class="badge pre">预检通过${ss.status === 'integrated' ? ' · 已装进整机' : ''}</span>`;
-  if (judge) return '<span class="badge pre">还在改</span>';
+  if (judge?.status === 'PASS') return `<span class="badge pre">预检通过${ss.status === 'integrated' ? ' · 已并入整机' : ''}</span>`;
+  if (judge) return '<span class="badge pre">修改中</span>';
   return '<span class="badge pre">还没实测</span>';
 }
 
@@ -57,11 +57,11 @@ function tech() {
   if (!judge) return '';
   const rows = [
     ['测试', judge.status === 'PASS' ? (judge.provisional ? '实测通过' : judge.tier === 'PASS' ? '完整测试通过' : '预检通过') : '没过'],
-    ['跑了多少组', `${judge.cases_run ?? '—'} / ${judge.cases_total ?? '—'}`],
-    ['摆放方式', judge.placements != null ? `${Array.isArray(judge.placements) ? judge.placements.length : judge.placements} 种` : '—'],
+    ['用例数', `${judge.cases_run ?? '—'} / ${judge.cases_total ?? '—'}`],
+    ['摆放', judge.placements != null ? `${Array.isArray(judge.placements) ? judge.placements.length : judge.placements} 种` : '—'],
     ...Object.entries(judge.max_latency_rt || {}).map(([p, v]) => [`输出 ${p} 最慢`, D.esc(D.latencyText(judge, v))]),
     [D.text('blockLabel'), judge.block_count ?? '—'],
-    ['盒子大小', (judge.size || slot.size).join(' × ')],
+    ['外框尺寸', (judge.size || slot.size).join(' × ')],
     ['测试时间', judge.ran_at ? D.fmtDate(Date.parse(judge.ran_at), true) : '—'],
     ['文件摘要', judge.artifact_sha256 ? `<code style="font-size:12px;word-break:break-all;white-space:normal">${D.esc(judge.artifact_sha256)}</code>` : '—'],
   ];
@@ -82,28 +82,28 @@ const by = rep ? `<span class="av ${rep.authors?.[0]?.agent ? 'agent' : ''}" sty
 const P = (arr) => (arr || []).map((t) => `<p>${D.md(t)}</p>`).join('');
 const heroHTML = schem || rep?.hero?.video ? `<div class="hero" id="hero">${rep?.hero?.video ? `<video src="${D.esc(rep.hero.video)}" autoplay muted loop playsinline></video>` : ''}
   ${rep?.hero?.demo && !rep?.hero?.video ? `<button class="demo" id="demo">▶ ${D.esc(rep.hero.demo.label)}</button>` : ''}
-  ${!rep?.hero?.video ? '<span class="rotate-hint">拖动可以转着看</span>' : ''}</div>
+  ${!rep?.hero?.video ? '<span class="rotate-hint">拖动旋转</span>' : ''}</div>
   ${rep?.hero?.caption ? `<p class="cap">${D.esc(rep.hero.caption)}</p>` : ''}` : '';
 
 if (!rep) {
-  root.innerHTML = `<p class="crumb"><a href="index.html">${D.esc(D.text('breadcrumb'))}</a> · 零件</p>
+  root.innerHTML = `<p class="crumb"><a href="index.html">${D.esc(D.text('breadcrumb'))}</a> · 模块</p>
     <h1>${D.esc(slot.name)}</h1><div class="byline">${by}</div>${heroHTML}
-    <h2>它是干什么的</h2><p>${D.esc(slot.blurb || '')}</p>
+    <h2>职责</h2><p>${D.esc(slot.blurb || '')}</p>
     <p>${D.esc(D.text('noReport'))}</p>
     ${D.canClaim(data, id) ? `<p>${D.esc(D.text('unmeasuredDescription', { size: slot.measuredSize.join('×') }))}</p><p><a class="cta" href="${D.esc(D.claimURL(M))}">${D.esc(D.text('claimPart'))}</a></p>` : ''}
     <h2>${D.esc(D.text('positionHeading'))}</h2>${miniMap()}${tech()}
-    <p class="foot"><a href="index.html">← 回到整台机器</a></p>`;
+    <p class="foot"><a href="index.html">← 返回整机</a></p>`;
 } else {
   root.innerHTML = `<p class="crumb"><a href="index.html">${D.esc(D.text('breadcrumb'))}</a> · 进展</p>
     <h1>${D.esc(rep.title)}</h1><div class="byline">${by}</div>
     ${heroHTML}
-    <h2>它是干什么的</h2>${P(rep.what)}${rep.sum ? sumHTML(rep.sum) : ''}
-    ${rep.how ? `<h2>它是怎么做到的</h2>${schem && rep.how.marks?.length ? `<div class="how" id="how"></div><ol class="marklist">${rep.how.marks.map((m, i) => `<li><span class="mark-n n" style="width:24px;height:24px;border-radius:50%;background:var(--teal);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px">${i + 1}</span>${D.esc(m.text)}</li>`).join('')}</ol>` : ''}${P(rep.how.text)}` : ''}
-    ${rep.pitfalls?.length ? `<h2>中间踩过的坑</h2><div class="pit">${P(rep.pitfalls)}</div>` : ''}
+    <h2>职责</h2>${P(rep.what)}${rep.sum ? sumHTML(rep.sum) : ''}
+    ${rep.how ? `<h2>实现方式</h2>${schem && rep.how.marks?.length ? `<div class="how" id="how"></div><ol class="marklist">${rep.how.marks.map((m, i) => `<li><span class="mark-n n" style="width:24px;height:24px;border-radius:50%;background:var(--teal);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px">${i + 1}</span>${D.esc(m.text)}</li>`).join('')}</ol>` : ''}${P(rep.how.text)}` : ''}
+    ${rep.pitfalls?.length ? `<h2>问题与修正</h2><div class="pit">${P(rep.pitfalls)}</div>` : ''}
     <h2>${D.esc(D.text('positionHeading'))}</h2>${miniMap()}${rep.next ? `<p>${D.md(rep.next)}</p>` : ''}
     ${rep.thanks ? `<div class="thanks">${D.md(rep.thanks)}</div>` : ''}
     ${tech()}
-    <p class="foot"><a href="index.html">← 回到整台机器</a></p>`;
+    <p class="foot"><a href="index.html">← 返回整机</a></p>`;
 }
 
 /* ---------- 3D viewers ---------- */
@@ -120,14 +120,14 @@ function viewer(el, { lit, marks, bg } = {}) {
   addLights(scene, true);
   // the part sits on its own small floating island, like the homepage
   const unit = islandUnit(schem.w + 8, schem.d + 8);
-  makeIsland(scene, [{ x: -4, z: -4, w: schem.w + 8, d: schem.d + 8 }], { unit });
-  beacons(scene, [0.15,0.38,0.62,0.85].map(t => [schem.w*t,1,schem.d+1]), Math.max(1, Math.min(schem.w,schem.d)/35));
+  makeIsland(scene, [{ x: -4, z: -4, w: schem.w + 8, d: schem.d + 8 }], { unit, top: blockColor(data.machine.wire_block) || null });
+  if (false) beacons(scene, [0.15,0.38,0.62,0.85].map(t => [schem.w*t,1,schem.d+1]), Math.max(1, Math.min(schem.w,schem.d)/35));
   const controls = new OrbitControls(cam, renderer.domElement);
   controls.enableDamping = !motion.matches; controls.enablePan = false; controls.minZoom = 0.6; controls.maxZoom = 6;
   let g = null;
   const setModel = (litSet) => {
     if (g) scene.remove(g);
-    g = buildModule(schem, { lit: litSet, displayPower: !litSet });
+    g = buildModule(schem, { lit: litSet, displayPower: !litSet, block: slot.block, hull: 0.12 });
     g.position.y = -g.userData.minY;
     scene.add(g);
   };

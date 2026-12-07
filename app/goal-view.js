@@ -1,5 +1,5 @@
 import { makeIsland, islandUnit } from './world.js';
-import { THREE, makeStage, makeIsoCamera, frameProjected, addLights, loadSchem, buildModule, buildGhost, fitModuleToBox, flowWires } from './voxel.js';
+import { THREE, blockColor, makeStage, makeIsoCamera, frameProjected, addLights, loadSchem, buildModule, buildGhost, fitModuleToBox, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { motion, slateTexture, slotColors, signalLight, beacons } from './night.js';
 
@@ -18,11 +18,11 @@ export function goalView(host, data, goal) {
   const parts = goal.needs.map(id => data.machine.slots.find(s => s.id === id)).filter(Boolean);
   const cols = 5, spacing = 35, rows = Math.ceil(parts.length / cols);
   const w = cols * spacing, d = rows * spacing;
-  makeIsland(stage.scene, [{ x: -3, z: -3, w: w + 6, d: d + 6 }], { unit: islandUnit(w + 6, d + 6), torchEvery: 44 });
-  beacons(stage.scene, Array.from({length:10},(_,i) => [8+i*17,1,d+1]),2);
+  makeIsland(stage.scene, [{ x: -3, z: -3, w: w + 6, d: d + 6 }], { unit: islandUnit(w + 6, d + 6), top: blockColor(data.machine.wire_block) || null });
+  if (false) beacons(stage.scene, Array.from({length:10},(_,i) => [8+i*17,1,d+1]),2);
   const roots = parts.map((part, i) => {
     const root = new THREE.Group(); root.position.set(i % cols * spacing + 2, 2, Math.floor(i / cols) * spacing + 2);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(32, 2, 32), new THREE.MeshStandardMaterial({ color: slotColors[i % slotColors.length], roughness: 0.8 }));
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(32, 2, 32), new THREE.MeshStandardMaterial({ color: blockColor(part.block) ? new THREE.Color(blockColor(part.block)).lerp(new THREE.Color(0x1a1d24), 0.45) : slotColors[i % slotColors.length], roughness: 0.8 }));
     pad.position.set(16,-1,16); root.add(pad);
     const ghost = buildGhost([32,12,32]); root.add(ghost);
     stage.scene.add(root); return { root, ghost };
@@ -38,7 +38,7 @@ export function goalView(host, data, goal) {
       try {
         const schem = await fetched[i];
         if (schem instanceof Error) throw schem;
-        const model = buildModule(schem, { maxInstances: 1800, opaque: true, displayPower: true });
+        const model = buildModule(schem, { maxInstances: 1800, opaque: true, displayPower: true, block: part.block, hull: 0.16 });
         fitModuleToBox(model,[32,12,32]); roots[i].ghost.visible = false; roots[i].root.add(model);
       } catch (e) { console.warn(part.id, e); }
       await new Promise(resolve => requestAnimationFrame(resolve));
