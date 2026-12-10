@@ -20,3 +20,13 @@ export function wireThemeToggle() {
 // layout variant for comparison: ?hero=band puts the landscape in a wide picture above a paper title block
 if (new URLSearchParams(location.search).get('hero') === 'band') document.body?.classList.add('hero-band');
 wireThemeToggle();
+
+// the home page nav starts see-through over the hero; once the page scrolls it gets
+// its paper backing so the text underneath never shows through the links
+{
+  const nav = document.getElementById('topnav');
+  if (nav && !nav.classList.contains('solid')) {
+    const set = () => nav.classList.toggle('scrolled', scrollY > 40);
+    addEventListener('scroll', set, { passive: true }); set();
+  }
+}

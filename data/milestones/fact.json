@@ -4,8 +4,11 @@
   "authors": [],
   "date": "2026-12-06",
   "lede": "程序以嵌套循环计算 1×2×3×4×5，目标结果为 120。下方可逐步回放。",
-  "program": "      LDI 1\n      STA 1        ; 结果 = 1\n      LDI 5\n      STA 0        ; n = 5\nouter: LDA 0\n      JZ  done     ; n 到 0 就结束\n      STA 2        ; 内层计数 = n\n      LDI 0\n      STA 3        ; 临时和 = 0\ninner: LDA 2\n      JZ  next\n      ADI 255\n      STA 2\n      LDA 3\n      ADD 1\n      STA 3        ; 临时和 += 结果\n      JMP inner\nnext: LDA 3\n      STA 1        ; 结果 = 结果 × n\n      LDA 0\n      ADI 255\n      STA 0        ; n 减 1\n      JMP outer\ndone: LDA 1\n      HLT",
-  "ram_init": {},
+  "program": "outer: LDA 0\n      JZ  done     ; 因子减到 0 就结束\n      STA 3        ; 内层计数 = 因子\n      LDI 0\n      STA 2        ; 本轮乘积 = 0\ninner: LDA 3\n      JZ  product\n      ADI 255\n      STA 3        ; 内层计数减 1\n      LDA 2\n      ADD 1\n      STA 2        ; 本轮乘积 += 累乘结果\n      JMP inner\nproduct: LDA 2\n      STA 1        ; 累乘结果 = 本轮乘积\n      LDA 0\n      ADI 255\n      STA 0        ; 因子减 1\n      JMP outer\ndone: LDA 1        ; A = 120\n      HLT",
+  "ram_init": {
+    "0": 5,
+    "1": 1
+  },
   "watch": [
     0,
     1,
@@ -13,10 +16,10 @@
     3
   ],
   "watch_names": {
-    "0": "n",
-    "1": "结果",
-    "2": "内层计数",
-    "3": "临时和"
+    "0": "因子",
+    "1": "累乘结果",
+    "2": "本轮乘积",
+    "3": "内层计数"
   },
   "readout": "A",
   "why": [
@@ -24,7 +27,7 @@
   ],
   "how": [
     "外层由 5 递减至 1，内层以重复加法实现乘法。",
-    "回放中可观察计数器、临时和与结果的变化。"
+    "回放中可观察因子、内层计数与累乘结果的变化。"
   ],
   "next": "下一站是计算器：装上键盘和数码管，在游戏里按键输入算式。",
   "status": "已在整机上运行通过",

@@ -419,3 +419,15 @@ def test_module_missing_from_floor_plan_keeps_its_recorded_placement(workspace):
     sync.write_json(out / 'data/machine.json', machine)
     with pytest.raises(ValueError):
         sync.sync(repo, out)
+
+
+def test_links_say_which_wires_carry_addresses(tmp_path):
+    path = tmp_path / 'layout.board.json'
+    path.write_text(json.dumps({'nets': [
+        {'id': 'n1', 'source': 'decoder.ADDR', 'sinks': ['ram.ADDR'], 'width': 6},
+        {'id': 'n2', 'source': 'decoder.RAM_WE', 'sinks': ['ram.WE'], 'width': 1},
+        {'id': 'n3', 'source': 'ram.Q', 'sinks': ['decoder.IN'], 'width': 8},
+    ]}), encoding='utf-8')
+    links, _ = sync.module_links(tmp_path, ['decoder', 'ram'])
+    assert [(e['from'], e['kind'], e['role'], e['bits']) for e in links] == [
+        ('decoder', 'data', 'addr', 7), ('ram', 'data', 'data', 8)]

@@ -5,6 +5,7 @@ import { motion, slateTexture, signalLight, beacons } from './night.js';
 import { THREE, blockColor, loadSchem, buildModule, makeIsoCamera, frame, frameProjected, addLights, project, makeStage, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
+import { packSlots, boardLayout } from './layout.js';
 
 const root = document.getElementById('rp');
 const id = new URLSearchParams(location.search).get('id');
@@ -43,15 +44,18 @@ function sumHTML(s) {
 
 /* ---------- mini map of the machine ---------- */
 function miniMap() {
+  // the same packed board as the home page's floor plan, so both maps agree
+  const slots = M.slots.map((s) => ({ ...s, at: [...s.at], size: [...s.size] }));
+  if (!boardLayout(slots, [])) packSlots(slots, M.groups, DAY);
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-  for (const s of M.slots) { minX = Math.min(minX, s.at[0]); minZ = Math.min(minZ, s.at[1]); maxX = Math.max(maxX, s.at[0] + s.size[0]); maxZ = Math.max(maxZ, s.at[1] + s.size[2]); }
+  for (const s of slots) { minX = Math.min(minX, s.at[0]); minZ = Math.min(minZ, s.at[1]); maxX = Math.max(maxX, s.at[0] + s.size[0]); maxZ = Math.max(maxZ, s.at[1] + s.size[2]); }
   const W = maxX - minX, H = maxZ - minZ;
-  const cells = M.slots.map((s) => {
+  const cells = slots.map((s) => {
     const st = state.slots[s.id].status;
     const cls = s.id === id ? 'cur' : D.solid(st) ? 'built' : st === 'open' ? 'open' : '';
     return `<a class="${cls}" href="part.html?id=${encodeURIComponent(s.id)}" title="${D.esc(s.name)} · ${D.statusText(state.slots[s.id])}" style="left:${(s.at[0] - minX) / W * 100}%;top:${(s.at[1] - minZ) / H * 100}%;width:${s.size[0] / W * 100 - 1.2}%;height:${s.size[2] / H * 100 - 2}%">${D.esc(s.name)}</a>`;
   }).join('');
-  return `<div class="mini" style="aspect-ratio:${W}/${H}">${cells}</div>`;
+  return `<div class="mini" style="aspect-ratio:${W}/${H};width:min(100%, ${(460 * W / H).toFixed(0)}px)">${cells}</div>`;
 }
 
 /* ---------- tech details ---------- */

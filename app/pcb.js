@@ -17,7 +17,7 @@ function instanced(list, mat) {
 }
 
 // slots: [{ id, group, at:[x,z], size:[w,h,d] }], pads: id -> [x0,z0,x1,z1]
-export function dressBoard(scene, { slots, buses, pads, toneOf, kindOf, block: C, padH, board }) {
+export function dressBoard(scene, { slots, buses, routes, pads, toneOf, kindOf, block: C, padH, board }) {
   const group = new THREE.Group(); scene.add(group);
   const APRON = C * 1.5, stepH = padH * 0.5;
   const aprons = {};
@@ -36,7 +36,7 @@ export function dressBoard(scene, { slots, buses, pads, toneOf, kindOf, block: C
     const side = blockMaterial({ color: tone.clone().lerp(new THREE.Color(0x2a2c30), 0.6), kind: 'bricks', size: C, jitter: 0.1 });
     const step = new THREE.Mesh(new THREE.BoxGeometry(a[2] - a[0], stepH, a[3] - a[1]), [side, side, top, side, side, side]);
     step.position.set((a[0] + a[2]) / 2, stepH / 2, (a[1] + a[3]) / 2);
-    step.receiveShadow = true; group.add(step);
+    step.receiveShadow = true; step.userData.slot = s.id; group.add(step);
     // lamps every few blocks along the two long sides of the apron, set into its middle
     const yL = stepH + 0.12 * C, mid = APRON / 2;
     const every = C * 6;
@@ -73,7 +73,7 @@ export function dressBoard(scene, { slots, buses, pads, toneOf, kindOf, block: C
     } else {                                // i/o and paths: a frame of pads round the edge
       for (let x = ix0; x + C <= ix1; x += C * 3) pts.push({ x: x + C / 2, y: yI, z: iz0 + C / 2, w: C, h: hI, d: C }, { x: x + C / 2, y: yI, z: iz1 - C / 2, w: C, h: hI, d: C });
     }
-    if (pts.length) group.add(instanced(pts, ink));
+    if (pts.length) { const art = instanced(pts, ink); art.userData.slot = s.id; art.userData.art = true; group.add(art); }
   }
   group.add(instanced(lamps, lamp), instanced(hatches, hatch));
 
@@ -137,7 +137,41 @@ export function dressBoard(scene, { slots, buses, pads, toneOf, kindOf, block: C
   }
   const owner = new Map();
   const traces = [], vias = [];
-  for (const [a, b] of buses) {
+  if (routes) {
+    // planned board (layout.js boardLayout): the drawn wires are the router's
+    // pieces, each a flat copper strip along a polyline with small 45-degree
+    // cuts; data wires are wider than control wires, the A bus trunk widest.
+    // Each real link also gets a raised overlay strip, shown only while one of
+    // its two parts is pointed at.
+    const { pieces = [], links = [], pads: pinPads = [], joins = [] } = routes;
+    const strip = (pts, w, h, y) => {
+      const out = [], cut = cutCorners(pts, 2);
+      for (let k = 0; k < cut.length - 1; k++) {
+        const [x0, z0] = cut[k], [x1, z1] = cut[k + 1], len = Math.hypot(x1 - x0, z1 - z0);
+        if (len < 0.01) continue;
+        out.push({ x: (x0 + x1) / 2, y: y + h / 2, z: (z0 + z1) / 2, w: len + (x0 === x1 || z0 === z1 ? w : w * 0.4), h, d: w, ry: -Math.atan2(z1 - z0, x1 - x0) });
+      }
+      return out;
+    };
+    const along = (pts) => {
+      const path = [];
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / C));
+        for (let t = 0; t < n; t++) path.push([x0 + (x1 - x0) * t / n - 0.5, z0 + (z1 - z0) * t / n - 0.5]);
+      }
+      return path;
+    };
+    for (const p of pieces) {
+      const thick = p.trunk && p.tree === routes.mainBus, w = thick ? 3.2 : p.kind === 'data' ? 2 : 1, h = p.kind === 'data' ? 0.5 * C : 0.3 * C;
+      traces.push({ ends: p.ends, kind: p.kind, cells: strip(p.pts, w, h, 0), path: along(p.pts) });
+    }
+    for (const l of links) {
+      const w = l.kind === 'data' ? 2.8 : 1.8;
+      traces.push({ ends: l.ends, kind: l.kind, overlay: true, cells: [l.pts, ...(l.more || [])].flatMap(pts => strip(pts, w, 0.35 * C, 0.5 * C + 0.05)), path: along(l.pts) });
+    }
+    for (const q of pinPads) vias.push({ x: q.at[0] + q.n[0] * (APRON + 1.4), y: 0.35 * C, z: q.at[1] + q.n[1] * (APRON + 1.4), w: q.kind === 'data' ? 2.6 : 1.8, h: 0.7 * C, d: q.kind === 'data' ? 2.6 : 1.8 });
+    for (const j of joins) vias.push({ x: j.at[0], y: 0.4 * C, z: j.at[1], w: j.kind === 'data' ? 3 : 1.8, h: 0.8 * C, d: j.kind === 'data' ? 3 : 1.8 });
+  } else for (const [a, b] of buses) {
     const A = slots.find(s => s.id === a), B = slots.find(s => s.id === b); if (!A || !B) continue;
     const ca = [A.at[0] + A.size[0] / 2, A.at[1] + A.size[2] / 2], cb = [B.at[0] + B.size[0] / 2, B.at[1] + B.size[2] / 2];
     let cells = null, pa, pb;
@@ -186,6 +220,19 @@ export function dressBoard(scene, { slots, buses, pads, toneOf, kindOf, block: C
   const viaMat = blockMaterial({ color: 0xe2b65a, kind: 'concrete', size: C, jitter: 0.1, metalness: 0.55, roughness: 0.4 });
   group.add(instanced(vias, viaMat));
   return { group, aprons, traces, stepH };
+}
+
+// cut each corner of an orthogonal polyline at 45 degrees
+function cutCorners(pts, r) {
+  if (pts.length < 3) return pts.map(p => p.slice());
+  const out = [pts[0].slice()];
+  for (let k = 1; k < pts.length - 1; k++) {
+    const [a, p, b] = [pts[k - 1], pts[k], pts[k + 1]];
+    const la = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1, c = Math.min(r, la / 2, lb / 2);
+    out.push([p[0] + (a[0] - p[0]) / la * c, p[1] + (a[1] - p[1]) / la * c], [p[0] + (b[0] - p[0]) / lb * c, p[1] + (b[1] - p[1]) / lb * c]);
+  }
+  out.push(pts[pts.length - 1].slice());
+  return out;
 }
 
 // offset a polyline sideways by o, keeping corners mitred

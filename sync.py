@@ -52,9 +52,18 @@ def phase_rt(repo):
     raise ValueError('harness/constants.py 缺少有效的 PHASE_RT')
 
 
+# Newest whole-machine report first: the colour rebuild with the decimal converter.
+REPORTS = ('codex-out/site-data/MODULES-A-BOARD-REPORT.md', 'MODULES-A-BOARD-REPORT.md')
+STATISTICS = 'codex-out/site-data/machine-statistics.json'
+
+
+def board_report(repo):
+    return next(rel for rel in REPORTS if (repo / rel).is_file())
+
+
 def floor_plan(repo):
     # The allowed report snapshot is already machine-local: +3000 X/Z is absent.
-    report = (repo / 'MODULES-A-BOARD-REPORT.md').read_text(encoding='utf-8')
+    report = (repo / board_report(repo)).read_text(encoding='utf-8')
     section = report.split('### Real-size floor plan', 1)[1].split('\n### ', 1)[0]
     rows = {}
     for line in section.splitlines():
@@ -164,7 +173,7 @@ def clean_outputs(out):
             path.unlink()
 
 
-def update_machine(machine, layout, events):
+def update_machine(machine, layout, events, source='MODULES-A-BOARD-REPORT.md'):
     machine['slots'] = [s for s in machine['slots']
                         if s['id'] != 'board' and not s['id'].startswith('cell_')]
     ids = {s['id'] for s in machine['slots']}
@@ -180,7 +189,7 @@ def update_machine(machine, layout, events):
         elif not (slot.get('real') or {}).get('origin'):
             raise ValueError(f"{slot['id']} 在 floor plan 里没有坐标，machine.json 也没有 real")
         slot.pop('claim_url', None)
-    machine['real_source'] = 'MODULES-A-BOARD-REPORT.md#real-size-floor-plan'
+    machine['real_source'] = source + '#real-size-floor-plan'
     machine['real_offset'] = [0, 0, 0]
     machine['cells'] = {k: ('board_operand' if v == 'board' else v)
                         for k, v in machine.get('cells', {}).items()}
@@ -271,8 +280,8 @@ def update_milestones(out, events):
                 ['RAM[0] 存 6，RAM[1] 存 7，RAM[2] 保存累加结果。', '下方回放展示程序的逐条执行，整机结果以实际运行记录为准。']),
         'fact': ('以同一组模块计算 5!', '程序以嵌套循环计算 1×2×3×4×5，目标结果为 120。下方可逐步回放。',
                  ['更换程序，同一组运算与存储模块即可完成另一种计算。'],
-                 ['外层由 5 递减至 1，内层以重复加法实现乘法。', '回放中可观察计数器、临时和与结果的变化。']),
-        'calc': ('计算器：把结果送到数码管', '程序将 12+34 的结果拆为十位与个位，送入显示通路。下方可逐步回放。',
+                 ['外层由 5 递减至 1，内层以重复加法实现乘法。', '回放中可观察因子、内层计数与累乘结果的变化。']),
+        'calc': ('计算器：把结果送到数码管', '整机已用键盘按出算式，把答案亮在数码管上。下方回放的是较早的一段显示程序：把 12+34 的结果拆成十位和个位。',
                  ['键盘与数码管用于输入算式、读取十进制结果。',
                   '快速版改由十进制转换模块直接拆出百、十、个位，同一道 7×6 执行的指令约少一半。'],
                  ['程序反复减去 10 以得到十位，余数即为个位。', '此回放展示显示转换；整机上用键盘按出的算式见运行记录。']),
@@ -302,6 +311,21 @@ def schem_size(path):
 def whole_machine(repo):
     """Size of the whole assembled machine, from its exported schematic and offline audit."""
     info = {}
+    stats = repo / STATISTICS
+    if stats.is_file():
+        new = read_json(stats).get('new') or {}
+        if new.get('non_air_blocks'):
+            info['blocks'] = int(new['non_air_blocks'])
+            info['size'] = list(new['board_frame_size'])
+            if new.get('occupied_size'):
+                info['occupied'] = list(new['occupied_size'])
+            report = (repo / board_report(repo)).read_text(encoding='utf-8')
+            import re
+            m = re.search(r'(\d+)/(\d+) connected isolated sink bits', report)
+            if m:
+                info['signal_lines'], info['signal_lines_connected'] = int(m.group(2)), int(m.group(1))
+            info['source'] = STATISTICS
+            return info
     schem, audit = repo / 'machine.schem', repo / 'machine.offline-check.json'
     if schem.is_file():
         try:
@@ -317,6 +341,55 @@ def whole_machine(repo):
     return info
 
 
+# Newest whole-machine layout first: the colour rebuild with the decimal
+# converter, then the original board layout.
+LAYOUTS = ('codex-out/site-data/layout.board.json', 'layout.board.json')
+
+
+ADDRESS_PINS = ('ADDR', 'TARGET')
+
+
+def module_links(repo, ids):
+    """Module-to-module connections, read from the real netlist of the newest layout.
+
+    One entry per (source module, sink module): the nets between them, their
+    total bits, and 'data' when any net is 4 bits or wider, else 'ctrl'.
+    'role' adds what the wires carry, read from the pins they end on: 'addr'
+    when a wide net ends on an address pin (ADDR, or the jump TARGET of the
+    program counter), else the same as 'kind'.
+    """
+    for rel in LAYOUTS:
+        path = repo / rel
+        if not path.is_file():
+            continue
+        nets = read_json(path).get('nets') or []
+        found = {n['source'].split('.')[0] for n in nets} | {
+            k.split('.')[0] for n in nets for k in n['sinks']}
+        if not set(ids) <= found:
+            continue
+        pairs = {}
+        for n in nets:
+            a = n['source'].split('.')[0]
+            for b in dict.fromkeys(k.split('.')[0] for k in n['sinks']):
+                if a == b or a not in ids or b not in ids:
+                    continue
+                e = pairs.setdefault((a, b), {'from': a, 'to': b, 'bits': 0, 'nets': [], 'widest': 0, 'addr': False})
+                e['bits'] += int(n.get('width', 1))
+                e['widest'] = max(e['widest'], int(n.get('width', 1)))
+                e['nets'].append(n['id'])
+                if int(n.get('width', 1)) >= 4 and any(
+                        k.split('.')[0] == b and k.split('.')[-1] in ADDRESS_PINS for k in n['sinks']):
+                    e['addr'] = True
+        links = []
+        for e in pairs.values():
+            e['kind'] = 'data' if e.pop('widest') >= 4 else 'ctrl'
+            e['role'] = 'addr' if e.pop('addr') else e['kind']
+            links.append(e)
+        links.sort(key=lambda e: (e['from'], e['to']))
+        return links, rel
+    return None, None
+
+
 def sync(repo, out, clean=False):
     repo, out = Path(repo).resolve(), Path(out).resolve()
     if out == repo or repo.is_relative_to(out):
@@ -326,7 +399,12 @@ def sync(repo, out, clean=False):
     rt, layout = phase_rt(repo), floor_plan(repo)
     events, dropped = filtered_events(repo / 'events.jsonl')
     supplement_program_times(events, out / 'data/program_times.json')
-    update_machine(machine, layout, events)
+    update_machine(machine, layout, events, board_report(repo))
+    links, links_source = module_links(repo, [s['id'] for s in machine['slots']])
+    if links:
+        machine['links'], machine['links_source'] = links, links_source
+        # the data connections double as the simple bus list (night view, real layout)
+        machine['buses'] = [[e['from'], e['to']] for e in links if e['kind'] == 'data']
     if clean:
         clean_outputs(out)
     for folder in ('data/judge', 'data/cells', 'data/reports', 'models'):

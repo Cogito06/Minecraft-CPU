@@ -279,3 +279,10 @@ body.grand .rp .foot a, body.grand .ms .foot a { color: var(--g-amber); text-dec
 .grand.sub .hero, .grand.sub .how, .grand.sub .goal-world { border: 1px solid var(--g-line); border-radius: 6px; box-shadow: 0 30px 80px -40px rgba(0,0,0,.8); }
 /* no lone last characters on a line */
 .grand p, .grand h1, .grand h2, .grand li { text-wrap: pretty; }
+
+/* phones: small tags that sit on the parts */
+@media (max-width: 860px) {
+  .grand .pill { padding: 2px 4px; gap: 0; }
+  .grand .pill b { font-size: 10px; line-height: 1.3; letter-spacing: 0; }
+  .grand .pill .dot, .grand .pill small { display: none; }
+}

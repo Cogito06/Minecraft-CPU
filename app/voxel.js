@@ -386,6 +386,7 @@ export function flowWires(time) {
     const f = FLOWS[i];
     if (!f.mesh.parent) { if (f.seen) FLOWS.splice(i, 1); continue; }
     f.seen = true;
+    if (f.mesh.userData.ghost) continue; // see-through for now, see machine.js showSolo
     f.mesh.material = (4 - f.phase) % 4 === cur ? f.on : f.off;
   }
 }

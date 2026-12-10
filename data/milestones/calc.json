@@ -3,7 +3,7 @@
   "title": "计算器：把结果送到数码管",
   "authors": [],
   "date": "2026-12-07",
-  "lede": "程序将 12+34 的结果拆为十位与个位，送入显示通路。下方可逐步回放。",
+  "lede": "整机已用键盘按出算式，把答案亮在数码管上。下方回放的是较早的一段显示程序：把 12+34 的结果拆成十位和个位。",
   "program": "      LDI 34\n      STA 1\n      LDI 12\n      ADD 1        ; A = 12 + 34\n      STA 0\n      LDI 0\n      STA 2        ; 十位 = 0\n      LDI 10\n      STA 3\n      LDI 1\n      STA 4\ntens: LDA 0\n      SUB 3\n      JC  ones     ; 不够 10 了\n      STA 0\n      LDA 2\n      ADD 4\n      STA 2        ; 十位 + 1\n      JMP tens\nones: LDA 0\n      OUT 0        ; 个位\n      LDA 2\n      OUT 1        ; 十位\n      LDI 15\n      OUT 2        ; 百位不亮\n      HLT",
   "ram_init": {},
   "watch": [

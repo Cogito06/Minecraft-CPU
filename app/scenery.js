@@ -164,8 +164,8 @@ export function buildScenery(scene, { c, groundY, b, S, narrow = false, near = n
   }
 
   // groves: oaks and birches gather where a slow noise is high; scattered singles elsewhere
-  const ring = horizon ? [R * 1.15, R * 5] : [R * 1.12, R * 3.2];
-  const count = narrow ? 160 : 300;
+  const ring = horizon ? [R * 1.3, R * 5] : [R * 1.25, R * 3.2];
+  const count = narrow ? 110 : 200;
   for (let t = 0, placed = 0; t < count * 6 && placed < count; t++) {
     const a = rand() * Math.PI * 2, r = ring[0] + Math.pow(rand(), 1.3) * (ring[1] - ring[0]);
     const x = Math.round(Math.cos(a) * r), z = Math.round(Math.sin(a) * r);
@@ -178,10 +178,10 @@ export function buildScenery(scene, { c, groundY, b, S, narrow = false, near = n
 
   // raised grass terraces: one or two blocks high, dirt showing on their sides
   for (let x = -Math.round(R * 4); x <= R * 4; x += 1) for (let z = -Math.round(R * 4); z <= R * 4; z += 1) {
-    const r = Math.hypot(x, z); if (r < R * 1.2 || r > R * 2.6) continue;
+    const r = Math.hypot(x, z); if (r < R * 1.4 || r > R * 2.6) continue;
     const v = smooth(x / 13 + 40, z / 13 - 7);
-    if (v < (horizon ? 0.84 : 0.93) || !free(x, z, 0)) continue;
-    const hgt = v > 0.9 ? 2 : 1;
+    if (v < (horizon ? 0.9 : 0.96) || !free(x, z, 0)) continue;
+    const hgt = v > 0.96 ? 2 : 1;
     for (let y = 0; y < hgt; y++) put(y === hgt - 1 ? 'grass' : 'dirt', x, y - 0.5 + 0.5, z, [1, 1, 1], 0.92 + rand() * 0.12);
     taken.add(key(x, z));
   }

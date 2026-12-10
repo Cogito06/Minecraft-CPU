@@ -98,14 +98,20 @@
     }
   },
   "machine": {
-    "blocks": 1034467,
+    "blocks": 1208065,
     "size": [
-      2560,
+      2816,
       192,
       2048
     ],
-    "signal_lines": 239,
-    "signal_lines_connected": 239
+    "occupied": [
+      2566,
+      177,
+      1103
+    ],
+    "signal_lines": 260,
+    "signal_lines_connected": 260,
+    "source": "codex-out/site-data/machine-statistics.json"
   },
-  "generated_at": "2026-12-07T07:40:17.501730Z"
+  "generated_at": "2026-12-09T17:02:38.325376Z"
 }

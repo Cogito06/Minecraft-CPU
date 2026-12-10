@@ -153,7 +153,6 @@ html[data-theme="day"] .grand .play { border-color: var(--g-line2); color: var(-
 .fp-note dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--g-line); font-size: 13px; }
 .fp-note dt { font-family: var(--dmono); font-size: 11px; letter-spacing: .14em; color: var(--g-ink3); padding-top: 2px; }
 .fp-note dd { margin: 0; }
-html[data-theme="dark"] .floorplan { display: none; }
 @media (max-width: 900px) { .floorplan { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
 
 /* ---------- story, join, people ---------- */
@@ -263,4 +262,95 @@ html[data-theme="day"] body.grand details.tech summary { color: var(--g-amber2);
 }
 @media (min-width: 761px) and (max-height: 700px) {
   html[data-theme="day"] .hud { display: none; }
+}
+
+/* 2026-12-07 fixes from the screenshot review */
+/* labels: the dark-theme drop shadow doubled the dark day text; plain crisp type instead */
+html[data-theme="day"] .grand .pill { text-shadow: none; box-shadow: 0 1px 3px rgba(38,32,22,.18); }
+html[data-theme="day"] .grand .pill b { font-weight: 600; -webkit-font-smoothing: antialiased; }
+/* leaders: visible thin ink line from the label to the part's centre */
+html[data-theme="day"] svg.leaders path.stem { stroke: rgba(23,21,15,.55); stroke-width: 1.2; }
+html[data-theme="day"] svg.leaders rect.stem { fill: #b5572a; }
+/* the side list scrolls inside its panel: a thin, quiet scrollbar instead of a second full one */
+.grand .side .in { scrollbar-width: thin; scrollbar-color: rgba(160,170,185,.35) transparent; overscroll-behavior: contain; }
+html[data-theme="day"] .grand .side .in { scrollbar-color: rgba(38,32,22,.25) transparent; }
+.grand .side .in::-webkit-scrollbar { width: 6px; }
+.grand .side .in::-webkit-scrollbar-thumb { background: rgba(160,170,185,.35); border-radius: 3px; }
+html[data-theme="day"] .grand .side .in::-webkit-scrollbar-thumb { background: rgba(38,32,22,.25); }
+.grand .side .in::-webkit-scrollbar-track { background: transparent; }
+/* the home nav once scrolled: same paper backing as the inner pages */
+html[data-theme="day"] .topnav.scrolled { background: rgba(246,242,234,.94); border-bottom-color: var(--g-line); backdrop-filter: blur(8px); }
+html[data-theme="dark"] .topnav.scrolled { background: rgba(13,16,21,.92); border-bottom-color: var(--g-line); backdrop-filter: blur(8px); }
+/* the machine-data table: its number cells share the class name of the figures band; keep them table cells */
+.grand .tbl td.num, .grand .tbl td.num:first-child, .grand .tbl td.num:nth-child(n) { display: table-cell; padding: 10px; border-left: 0; border-top: 0; gap: 0; grid-column: auto; }
+/* the data sheet covers everything, the nav and the timeline included */
+.sheet { z-index: 40; }
+
+/* floor plan wiring: one data bus with short branches, thinner control and address links */
+.floorplan .fp-trunk { stroke: #a8541f; stroke-width: 3.2; fill: none; stroke-linejoin: round; }
+.floorplan .fp-branch { stroke: #b0602b; stroke-width: 1.7; fill: none; stroke-linejoin: round; }
+.floorplan .fp-ctrl { stroke: #c08a5c; stroke-width: .8; fill: none; stroke-linejoin: round; }
+.floorplan .fp-gap { stroke: #fbf8f1; stroke-width: 2.8; fill: none; }
+.floorplan .fp-gap.ctrl { stroke-width: 1.8; }
+.floorplan .fp-join { fill: #b0602b; }
+.floorplan .fp-pad { fill: #fbf8f1; stroke: #b0602b; stroke-width: .9; }
+.floorplan .fp-pad.ctrl, .floorplan .fp-pad.addr { stroke-width: .7; }
+.floorplan .fp-wl { font: 500 6px var(--dmono); fill: #8a4a1c; letter-spacing: .06em; }
+.floorplan .fp-hl { fill: none; stroke: none; pointer-events: none; }
+.floorplan .fp-wires, .floorplan a { transition: opacity .15s; }
+.floorplan svg.fp-focus .fp-wires { opacity: .18; }
+.floorplan svg.fp-focus a:not(.lit) { opacity: .35; }
+.floorplan svg.fp-focus .fp-hl.on { stroke: #c2541c; stroke-width: 2.2; stroke-linejoin: round; }
+.floorplan svg.fp-focus .fp-hl.on.ctrl, .floorplan svg.fp-focus .fp-hl.on.addr { stroke-width: 1.6; }
+
+/* phones: no dark band behind the view buttons by day */
+html[data-theme="day"] .canvas-box::before { display: none; }
+html[data-theme="day"] .grand .pill small { color: var(--g-ink3); }
+
+/* the floor plan by night: dark board, bright copper, parts in a darker shade of their own colour */
+html[data-theme="dark"] .floorplan { --fp-bg: #12161f; --dmono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, Menlo, monospace; }
+html[data-theme="dark"] .floorplan .fp-board { fill: var(--fp-bg); stroke: rgba(226,232,242,.3); }
+html[data-theme="dark"] .floorplan a rect { fill: color-mix(in srgb, var(--c) 42%, var(--fp-bg)); fill-opacity: 1; stroke: color-mix(in srgb, var(--c) 75%, #fff); }
+html[data-theme="dark"] .floorplan a:hover rect, html[data-theme="dark"] .floorplan a:focus rect { fill: color-mix(in srgb, var(--c) 68%, var(--fp-bg)); }
+html[data-theme="dark"] .floorplan a .fp-tex { stroke: color-mix(in srgb, var(--c) 70%, #fff); stroke-opacity: .32; }
+html[data-theme="dark"] .floorplan a text { fill: #f1f3f7; stroke: var(--fp-bg); }
+html[data-theme="dark"] .floorplan a text.fp-id { fill: #b4bccb; }
+html[data-theme="dark"] .floorplan .fp-mark { stroke: rgba(226,232,242,.35); }
+html[data-theme="dark"] .floorplan .fp-cap { fill: #98a2b3; }
+html[data-theme="dark"] .floorplan .fp-trunk { stroke: #f0a063; }
+html[data-theme="dark"] .floorplan .fp-branch { stroke: #dd8a4e; }
+html[data-theme="dark"] .floorplan .fp-ctrl { stroke: #a97650; }
+html[data-theme="dark"] .floorplan .fp-gap { stroke: var(--fp-bg); }
+html[data-theme="dark"] .floorplan .fp-join { fill: #dd8a4e; }
+html[data-theme="dark"] .floorplan .fp-pad { fill: var(--fp-bg); stroke: #dd8a4e; }
+html[data-theme="dark"] .floorplan .fp-wl { fill: #e8b48a; }
+html[data-theme="dark"] .floorplan svg.fp-focus .fp-hl.on { stroke: #ffc68a; }
+
+/* real layout: labels of the see-through parts step back */
+.pill.dim { opacity: .38; }
+.pill.dim:hover, .pill.dim:focus { opacity: 1; }
+
+/* the pixel face is drawn on a 12px grid: any other small size smears it */
+html[data-theme="dark"] body.grand :is(.eyebrow, .sec-no, .hud, .hud span, .hud b, .r-solved, .side-k, .ppl b i, .tl-count, .console .c-title, .c-ctl button,
+  .c-code, .c-flags, .c-flags b, .c-foot, .c-foot span, .rung span, .assembly .when, .next-goal small, .ms-solved b, .cap, .join-steps li::before) { font-size: 12px; }
+html[data-theme="dark"] body.grand .join-steps li::before { font-size: 12px; }
+html[data-theme="dark"] body.grand .next-goal :is(b, span) { font-size: 24px; }
+html[data-theme="dark"] body.grand .brand { font-size: 12px; }
+.c-flags b { font-size: 12px; }
+
+/* ordinary (1x) screens smooth the pixel face wider than its cell: one pixel of air keeps neighbours apart */
+html[data-theme="dark"] body.grand :is(.console, .assembly .when, .ms-solved b, .r-solved, .r-kicker, .scroll-cue, .hud, .load, .cap, .rung span, .next-goal small, .c-mapcap, .loading, #loading) { letter-spacing: 1px; }
+html[data-theme="day"] body.grand :is(.c-code, .c-flags, .c-ram, .c-title, .c-foot, .c-mapcap, .c-ctl) { font-family: var(--dmono); letter-spacing: 0; }
+html[data-theme="day"] body.grand :is(.c-code .ln, .c-flags b, .c-ram small, .c-ram b, .c-ctl button) { font-family: var(--dmono); }
+html[data-theme="day"] body.grand .ms-solved b { font-family: var(--dmono); font-size: 14px; }
+
+/* program pages: memory tiles name their cell on a second line; the map uses the body face */
+body.grand .c-ram small { font-size: 12px; white-space: normal; overflow: visible; }
+body.grand .c-ram small span { display: block; }
+body.grand .c-plan div { font-family: var(--sans); font-size: 10px !important; line-height: 1.15; }
+body.grand .c-plan span { padding: 0 1px; word-break: break-all; }
+body.grand :is(.rp, .ms) .foot { margin-top: 32px; }
+@media (max-width: 760px) {
+  body.grand .assembly li { grid-template-columns: 78px 22px minmax(0, 1fr); }
+  body.grand .assembly::before { left: 88px; }
 }

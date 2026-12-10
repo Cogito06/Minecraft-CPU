@@ -7,7 +7,7 @@ import { dressBoard } from './pcb.js';
 import { THREE, blockColor, loadSchem, buildModule, buildGhost, fitModuleToBox, capSlotHeights, setGroupOpacity, makeIsoCamera, frame, addLights, project, makeStage, makeContactShadow, flowWires } from './voxel.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import * as D from './data.js';
-import { silhouetteFrame, placeLabel } from './layout.js';
+import { silhouetteFrame, placeLabel, stemStart, packSlots, boardLayout, wireTags, chamfer } from './layout.js';
 import { tex as PX, isoIcon, url as pxUrl } from './pixel.js';
 try { await document.fonts.load('12px Pixel'); } catch { /* fall back to system font */ }
 
@@ -20,48 +20,8 @@ let data;
 try { data = await D.loadAll(); } catch (e) { $('loading').textContent = '数据没有加载出来，请稍后刷新。'; throw e; }
 const M = data.machine;
 document.querySelector(`[data-layout="${data.realLayout ? 'real' : 'fit'}"]`)?.setAttribute('aria-current', 'page');
-// Slot diagram: pack the parts into balanced columns so the board is a full,
-// even rectangle. Wide parts span several columns at the top. Presentation only.
-if (!data.realLayout) {
-  // A compact block, like one city: parts of the same kind stand together
-  // as a district, with only a narrow street between neighbours.
-  // (day: wider streets, so each one can carry a bundle of copper traces)
-  const g = DAY ? 22 : 3, ws = M.slots.map(s => s.size[0]);
-  const cw = ws.slice().sort((a, b) => ws.filter(v => v === b).length - ws.filter(v => v === a).length)[0];
-  const span = s => Math.max(1, Math.round((s.size[0] + g) / (cw + g)));
-  const groupRank = Object.fromEntries((M.groups || []).map((x, i) => [x.id, i]));
-  const rank = s => groupRank[s.group] ?? 99;
-  let best = null;
-  for (let k = 3; k <= 8; k++) {
-    const h = Array(k).fill(0), last = Array(k).fill(null), at = {};
-    const items = [...M.slots].sort((a, b) => rank(a) - rank(b) || span(b) - span(a) || b.size[2] - a.size[2]);
-    for (const s of items) {
-      const n = Math.min(k, span(s));
-      let bestC = 0, bestCost = Infinity;
-      for (let c = 0; c + n <= k; c++) {
-        const top = Math.max(...h.slice(c, c + n));
-        const waste = h.slice(c, c + n).reduce((t, v) => t + top - v, 0);
-        const near = last.slice(Math.max(0, c - 1), c + n + 1).includes(s.group);
-        const cost = top + waste * 1.5 + (last.slice(c, c + n).includes(s.group) ? 0 : near ? 70 : 220);
-        if (cost < bestCost) { bestCost = cost; bestC = c; }
-      }
-      const top = Math.max(...h.slice(bestC, bestC + n));
-      at[s.id] = [bestC * (cw + g) + (n * cw + (n - 1) * g - s.size[0]) / 2, top];
-      for (let i = bestC; i < bestC + n; i++) { h[i] = top + s.size[2] + g; last[i] = s.group; }
-    }
-    const H = Math.max(...h) - g, W = k * (cw + g) - g;
-    const score = (H - Math.min(...h) + g) * 1.2 + Math.abs(W / H - 1.3) * 140;
-    if (!best || score < best.score) best = { score, at, h, k, H };
-  }
-  for (const s of M.slots) s.at = best.at[s.id];
-  // No empty lots: the last part in each short column grows to the block's edge.
-  for (let c = 0; c < best.k; c++) {
-    const x = c * (cw + g);
-    const inCol = M.slots.filter(s => span(s) === 1 && Math.abs(s.at[0] - (x + (cw - s.size[0]) / 2)) < 1);
-    const last = inCol.sort((a, b) => b.at[1] - a.at[1])[0];
-    if (last) last.size = [last.size[0], last.size[1], best.H - last.at[1]];
-  }
-}
+const PLAN = data.realLayout ? null : boardLayout(M.slots, M.links || []);
+if (!data.realLayout && !PLAN) packSlots(M.slots, M.groups, DAY);
 const slotById = Object.fromEntries(M.slots.map((s) => [s.id, s]));
 const lastEventT = data.events.length ? data.events[data.events.length - 1].t : Date.now();
 const NOW = M.sample ? lastEventT : Math.max(Date.now(), lastEventT);
@@ -240,9 +200,19 @@ if (false) {
 }
 
 // buses (drawn until a real board.schem exists)
-const busMeshes = [];
+const busMeshes = [], wireHL = [];
+// pointing at a module lights only its own wires (the planned board's overlay strips)
+let wireHLFor = null;
+function showWiresOf(id) {
+  if (id === wireHLFor) return;
+  wireHLFor = id;
+  for (const m of wireHL) m.visible = !!id && m.userData.ends.includes(id);
+  // the rest of the copper goes quiet while one module's wires are lit
+  if (wireHL.length) for (const m of busMeshes) m.material = id ? wireDim : (m.userData.stateMat || m.material);
+}
 const wireOn = DAY ? blockMaterial({ color: 0xd8915a, kind: 'concrete', size: data.realLayout ? 4 : 2, jitter: 0.12, metalness: 0.5, roughness: 0.4, emissive: 0xff8a40, emissiveIntensity: 0.18 })
   : new THREE.MeshStandardMaterial({ color: 0xd9703f, emissive: 0xff7a3a, emissiveIntensity: 0.6, roughness: 0.5 });
+const wireHot = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xff9a40, emissiveIntensity: DAY ? 1.6 : 2.2, roughness: 0.35 });
 const wireOff = DAY ? blockMaterial({ color: 0x9a6a48, kind: 'concrete', size: data.realLayout ? 4 : 2, jitter: 0.12, metalness: 0.4, roughness: 0.55 })
   : new THREE.MeshStandardMaterial({ color: 0x5e4438, roughness: 0.9 });
 const insideSlot = (x, z) => M.slots.some((s) => x >= s.at[0] - 3 && x < s.at[0] + s.size[0] + 3 && z >= s.at[1] - 3 && z < s.at[1] + s.size[2] + 3);
@@ -275,10 +245,40 @@ function addBus([a, b]) {
   mesh.userData.path = path.filter(([x, z]) => !insideSlot(x, z));
   scene.add(mesh); busMeshes.push(mesh);
 }
-if (!DAY) (M.buses || []).forEach(addBus); // day: routed as copper traces once the plates are placed
+// night, planned board: the same streets as the day board, in thin strands.
+// The base wires are the router's pieces; each real link also gets a raised
+// bright strip, shown only while one of its two parts is pointed at.
+function addStrands({ lines, kind, ends, overlay }) {
+  const cells = [], path = [], seen = new Set();
+  for (const line of lines) {
+    const pts = chamfer(line, 4);
+    for (const o of overlay ? (kind === 'data' ? [-2, -1, 0, 1, 2] : [-0.5, 0.5]) : kind === 'data' ? [-1.5, 0, 1.5] : [0]) {
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+        for (let t = 0; t <= l; t += 1) {
+          const x = Math.round(x0 + dx * t / l + nx * o), z = Math.round(z0 + dz * t / l + nz * o), key = x + ',' + z;
+          if (seen.has(key) || insideSlot(x, z)) continue;
+          seen.add(key); cells.push([x, z]); if (!o) path.push([x - 0.5, z - 0.5]);
+        }
+      }
+    }
+  }
+  if (!cells.length) return;
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, overlay ? 0.4 : 0.16, 1), overlay ? wireHot : wireOff, cells.length);
+  const m4 = new THREE.Matrix4();
+  cells.forEach(([x, z], i) => { m4.makeTranslation(x, overlay ? 0.25 : 0.07, z); mesh.setMatrixAt(i, m4); });
+  mesh.userData = { ends, unit: 1, path };
+  mesh.receiveShadow = true; scene.add(mesh);
+  if (overlay) { mesh.visible = false; wireHL.push(mesh); } else busMeshes.push(mesh);
+}
+if (!DAY) { if (PLAN) {
+  for (const p of PLAN.pieces) addStrands({ lines: [p.pts], kind: p.kind, ends: p.ends });
+  for (const r of PLAN.routes) addStrands({ lines: [r.pts, ...(r.more || [])], kind: r.kind, ends: r.ends, overlay: true });
+} else (M.buses || []).forEach(addBus); } // day: routed as copper traces once the plates are placed
+const wireDim = DAY ? wireOff : new THREE.MeshStandardMaterial({ color: 0x3a2d28, roughness: 0.9 }); // the other wires while one part's are lit
 const PULSES = 3;
 const pulseMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.5, 1.4),
-  new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff9a50, emissiveIntensity: 2.2 }), Math.max(1, (M.buses || []).length * PULSES));
+  new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff9a50, emissiveIntensity: 2.2 }), 96 * PULSES);
 pulseMesh.count = 0;
 scene.add(pulseMesh);
 function movePulses(time) {
@@ -286,7 +286,7 @@ function movePulses(time) {
   for (const m of busMeshes) {
     if (m.material !== wireOn || !m.visible) continue;
     const p = m.userData.path; if (p.length < 4) continue;
-    for (let k = 0; k < PULSES; k++) {
+    for (let k = 0; k < PULSES && n < 96 * PULSES; k++) {
       const i = Math.floor(Math.floor(time / 480) * Math.max(1,p.length/24) + k * p.length / PULSES) % p.length;
       m4.makeScale(m.userData.unit, m.userData.unit, m.userData.unit);
       m4.setPosition(p[i][0] + 0.5, 0.5, p[i][1] + 0.5);
@@ -367,22 +367,26 @@ M.slots.forEach((s, index) => {
 });
 if (DAY) {
   const C = BLOCK, rim = C * 2;
-  const dressed = dressBoard(scene, { slots: M.slots, buses: M.buses || [], pads: padRects, toneOf: s => slotTone(s), kindOf: slotKind, block: C, padH: PADH,
+  const dressed = dressBoard(scene, { slots: M.slots, buses: M.buses || [], routes: PLAN && { pieces: PLAN.pieces, links: PLAN.routes, pads: PLAN.pads, joins: PLAN.joins, mainBus: PLAN.mainBus }, pads: padRects, toneOf: s => slotTone(s), kindOf: slotKind, block: C, padH: PADH,
     board: { x: chipRect.x + rim, z: chipRect.z + rim, w: chipRect.w - rim * 2, d: chipRect.d - rim * 2 } });
   const m4 = new THREE.Matrix4();
+  const q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const t of dressed.traces) {
-    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wireOff, Math.max(1, t.cells.length));
-    t.cells.forEach((q, i) => { m4.makeScale(q.w, q.h, q.d); m4.setPosition(q.x, q.y, q.z); mesh.setMatrixAt(i, m4); });
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), t.overlay ? wireHot : wireOff, Math.max(1, t.cells.length));
+    t.cells.forEach((q, i) => { q4.setFromAxisAngle(up, q.ry || 0); m4.compose(new THREE.Vector3(q.x, q.y, q.z), q4, new THREE.Vector3(q.w, q.h, q.d)); mesh.setMatrixAt(i, m4); });
     mesh.count = t.cells.length; mesh.receiveShadow = true;
     mesh.userData = { ends: t.ends, unit: C, path: t.path };
-    scene.add(mesh); busMeshes.push(mesh);
+    scene.add(mesh);
+    if (t.overlay) { mesh.visible = false; wireHL.push(mesh); } else busMeshes.push(mesh);
   }
   drawFloorplan(dressed.traces);
-}
+} else if (PLAN) drawFloorplan([]);
 // The board drawn flat, like a die plan: every block links to its module page.
 function drawFloorplan(traces) {
   const el = $('floorplan'); if (!el || data.realLayout) return;
-  const x0 = chipRect.x, z0 = chipRect.z, W = chipRect.w, H = chipRect.d, f = n => +n.toFixed(1);
+  // night has no chip plate; frame the parts with the day plate's margin
+  const R = chipRect || { x: minX - 24, z: minZ - 24, w: maxX - minX + 48, d: maxZ - minZ + 48 };
+  const x0 = R.x, z0 = R.z, W = R.w, H = R.d, f = n => +n.toFixed(1);
   const tex = (s) => {
     const [x, z] = s.at, w = s.size[0], d = s.size[2], out = [];
     if (s.group === 'memory') { for (let i = x + 6; i < x + w - 4; i += 6) out.push(`M${f(i)} ${z + 4}V${z + d - 4}`); for (let j = z + 6; j < z + d - 4; j += 6) out.push(`M${x + 4} ${f(j)}H${x + w - 4}`); }
@@ -392,18 +396,61 @@ function drawFloorplan(traces) {
     else { out.push(`M${x + 4} ${z + 4}H${x + w - 4}V${z + d - 4}H${x + 4}Z`); }
     return out.join('');
   };
-  const buses = traces.map(t => { const p = t.path; if (p.length < 2) return ''; return `<path class="fp-bus" d="M${p.map(([x, z]) => f(x + 0.5) + ' ' + f(z + 0.5)).join('L')}"/>`
+  const buses = PLAN ? planWires() : traces.map(t => { const p = t.path; if (p.length < 2) return ''; return `<path class="fp-bus" d="M${p.map(([x, z]) => f(x + 0.5) + ' ' + f(z + 0.5)).join('L')}"/>`
     + [p[0], p[p.length - 1]].map(([x, z]) => `<circle class="fp-via" cx="${f(x + 0.5)}" cy="${f(z + 0.5)}" r="2.2"/>`).join(''); }).join('');
-  const blocks = M.slots.map((s, i) => `<a href="part.html?id=${encodeURIComponent(s.id)}" style="--c:${partColor(s)}" aria-label="${D.esc(s.name)}">
+  function planWires() {
+    // Router output from layout.js: the A bus trunk thick, other data wires
+    // medium, control thin; a solid dot where a branch joins its own wire, a
+    // short break where a wire passes over another, a square pad where a wire
+    // meets a module. Every drawn wire comes from a real link in machine.json.
+    const d = (pts) => 'M' + chamfer(pts, 2.2).map(([x, z]) => f(x) + ' ' + f(z)).join('L');
+    const { pieces, joins, hops, pads, routes, mainBus } = PLAN, out = [];
+    const cls = (p) => p.kind === 'ctrl' ? 'fp-ctrl' : p.trunk && p.tree === mainBus ? 'fp-trunk' : 'fp-branch';
+    // control first, so data wires lie on top
+    for (const p of [...pieces].sort((a, b) => (a.kind === 'ctrl' ? 0 : 1) - (b.kind === 'ctrl' ? 0 : 1))) out.push(`<path class="${cls(p)}" d="${d(p.pts)}"/>`);
+    for (const h of hops) {
+      const r = 3.2, k = h.overKind === 'ctrl' ? 'fp-ctrl' : 'fp-branch';
+      out.push(h.over === 'V'
+        ? `<path class="fp-gap ${h.underKind}" d="M${f(h.x - r)} ${f(h.z)}H${f(h.x + r)}"/><path class="${k}" d="M${f(h.x)} ${f(h.z - r - 1)}V${f(h.z + r + 1)}"/>`
+        : `<path class="fp-gap ${h.underKind}" d="M${f(h.x)} ${f(h.z - r)}V${f(h.z + r)}"/><path class="${k}" d="M${f(h.x - r - 1)} ${f(h.z)}H${f(h.x + r + 1)}"/>`);
+    }
+    for (const j of joins) out.push(`<circle class="fp-join" cx="${f(j.at[0])}" cy="${f(j.at[1])}" r="${j.kind === 'ctrl' ? 1.4 : 2.2}"/>`);
+    for (const p of pads) out.push(`<rect class="fp-pad ${p.kind}" x="${f(p.at[0] - 1.6)}" y="${f(p.at[1] - 1.6)}" width="3.2" height="3.2"/>`);
+    for (const t of wireTags(M.slots, PLAN, 14, 6)) out.push(`<text class="fp-wl" x="${f(t.x)}" y="${f(t.z + 2.2)}" text-anchor="middle">${{ data: '数据', addr: '地址', ctrl: '控制' }[t.role]}</text>`);
+    // highlight layer: each real link drawn whole, lit when either end is pointed at
+    const hl = routes.map(r => `<path class="fp-hl ${r.kind}" data-a="${r.ends[0]}" data-b="${r.ends[1]}" d="${[r.pts, ...(r.more || [])].map(d).join('')}"/>`);
+    return `<g class="fp-wires">${out.join('')}</g><g class="fp-hls">${hl.join('')}</g>`;
+  }
+  const blocks = M.slots.map((s, i) => `<a href="part.html?id=${encodeURIComponent(s.id)}" data-slot="${s.id}" style="--c:${partColor(s)}" aria-label="${D.esc(s.name)}">
       <rect x="${s.at[0]}" y="${s.at[1]}" width="${s.size[0]}" height="${s.size[2]}"/><path class="fp-tex" d="${tex(s)}"/>
       <text x="${s.at[0] + 4}" y="${s.at[1] + 10}">${D.esc(s.name)}</text><text class="fp-id" x="${s.at[0] + 4}" y="${s.at[1] + 18}">${String(i + 1).padStart(2, '0')}</text></a>`).join('');
   const m = 10, marks = [[x0 - m, z0 - m], [x0 + W + m, z0 - m], [x0 - m, z0 + H + m], [x0 + W + m, z0 + H + m]].map(([x, z]) => `<path class="fp-mark" d="M${x - 6} ${z}h12M${x} ${z - 6}v12"/>`).join('');
   const groups = (M.groups || []).map(g => `<dt>${D.esc(g.label)}</dt><dd>${{ memory: '格阵，一格一位', compute: '条带，一条一位', control: '零散的随机逻辑', path: '框线：板上的数据通路', io: '框线：对外的接口' }[g.id] || ''}</dd>`).join('');
   el.innerHTML = `<svg viewBox="${x0 - 20} ${z0 - 20} ${W + 40} ${H + 44}" role="img" aria-label="整机平面图">
-    <rect class="fp-board" x="${x0}" y="${z0}" width="${W}" height="${H}"/>${buses}${blocks}${marks}
+    <rect class="fp-board" x="${x0}" y="${z0}" width="${W}" height="${H}"/>${blocks}${buses}${marks}
     <text class="fp-cap" x="${x0}" y="${z0 + H + 16}">MC-CPU · 8-BIT · 平面图 · 点击任一模块查看详情</text></svg>
-    <div class="fp-note"><b>像看芯片的显微照片一样看它</b>铜线按模块之间真实的连接走线；每块的纹路提示它的结构。<dl>${groups}</dl></div>`;
+    <div class="fp-note"><b>像看芯片的显微照片一样看它</b>铜线是模块之间真实的连接，按整机连线表画出：最粗的一条是 A 寄存器的输出总线，周围的模块用短线接上去；中等粗细的是其他数据线和地址线，细的是控制线，主要的线旁边标了它传的是什么。实心点是分支接上，线上的小缺口是从另一条线上跨过。指到（手机上点一下）某个模块，只亮它的线。每块的纹路提示它的结构。<dl>${groups}</dl></div>`;
   el.hidden = false;
+  // point at a part: only its own wires and the parts at their other ends stay lit
+  const svg = el.querySelector('svg');
+  const focus = (id) => {
+    svg.classList.toggle('fp-focus', !!id);
+    const peers = new Set(id ? [id] : []);
+    svg.querySelectorAll('.fp-hl').forEach(p => { const on = !!id && (p.dataset.a === id || p.dataset.b === id); p.classList.toggle('on', on); if (on) peers.add(p.dataset.a).add(p.dataset.b); });
+    svg.querySelectorAll('a[data-slot]').forEach(a => a.classList.toggle('lit', peers.has(a.dataset.slot)));
+  };
+  let shown = null, touch = false;
+  svg.querySelectorAll('a[data-slot]').forEach(a => {
+    a.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') focus(shown = a.dataset.slot); });
+    a.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') focus(shown = null); });
+    a.addEventListener('focus', () => { if (!touch) focus(shown = a.dataset.slot); });
+    a.addEventListener('blur', () => { if (!touch) focus(shown = null); });
+    a.addEventListener('keydown', () => { touch = false; });
+    a.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; });
+    // on a phone the first tap shows the wires, a second tap opens the page
+    a.addEventListener('click', (e) => { if (touch && shown !== a.dataset.slot) { e.preventDefault(); focus(shown = a.dataset.slot); } });
+  });
+  svg.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !e.target.closest('a[data-slot]')) focus(shown = null); });
 }
 if (false) beacons(scene, M.slots.flatMap(s => [0.2,0.5,0.8].map(t => [s.at[0]+s.size[0]*t, PADH+1.1, s.at[1]+s.size[2]+1])), data.realLayout ? 5 : 2);
 $('loading').textContent = D.text('loadingBase');
@@ -425,7 +472,39 @@ for (const s of M.slots) {
 
 /* ---------- state ---------- */
 let state;
+/* ---------- real layout: one part solid, the rest see-through ---------- */
+// In the real machine parts stand above one another. Pointing at or opening one
+// turns the others into pale see-through shapes; nothing moves.
+let soloFor = null;
+const soloUndo = [];
+const plates = {}; // day: each part's apron and the pattern on its plate
+scene.traverse((m) => { if (m.userData.slot && m.material !== hitMat) (plates[m.userData.slot] ||= []).push(m); });
+function showSolo(id) {
+  if (id === soloFor) return;
+  soloFor = id;
+  for (const undo of soloUndo.splice(0)) undo();
+  if (!id) return;
+  for (const s of M.slots) {
+    const o = slotObjs[s.id];
+    labels[s.id].classList.toggle('dim', s.id !== id);
+    soloUndo.push(() => labels[s.id].classList.remove('dim'));
+    if (s.id === id || !o.model) continue;
+    const pale = (opacity) => new THREE.MeshLambertMaterial({ color: slotTone(s).lerp(new THREE.Color(0xffffff), 0.35), transparent: true, opacity });
+    o.ghostMat ||= pale(0.2); o.ghostPad ||= pale(0.16);
+    const swap = (m, to) => {
+      const { material, visible, castShadow } = m;
+      soloUndo.push(() => { m.material = material; m.visible = visible; m.castShadow = castShadow; m.userData.ghost = false; });
+      if (to) { m.material = to; m.castShadow = false; m.userData.ghost = true; } else m.visible = false;
+    };
+    o.model.traverse((m) => { if (m.material) swap(m, m.userData.halo ? null : o.ghostMat); });
+    swap(o.pad, o.ghostPad);
+    for (const m of plates[s.id] || []) swap(m, m.userData.art ? null : o.ghostPad);
+    if (o.modelContact) swap(o.modelContact, null);
+  }
+}
+
 function applyState(animate = true) {
+  showSolo(null); // back to the real materials; the next frame fades the others again
   state = D.stateAt(data, T);
   for (const s of M.slots) {
     const o = slotObjs[s.id];
@@ -454,7 +533,8 @@ function applyState(animate = true) {
   }
   for (const m of busMeshes) {
     const [a, b] = m.userData.ends;
-    m.material = state.goals.some(g => g.done && g.needs.includes(a) && g.needs.includes(b)) || (state.slots[a].status === 'integrated' && state.slots[b].status === 'integrated') ? wireOn : wireOff;
+    m.userData.stateMat = state.goals.some(g => g.done && g.needs.includes(a) && g.needs.includes(b)) || (state.slots[a].status === 'integrated' && state.slots[b].status === 'integrated') ? wireOn : wireOff;
+    if (!wireHLFor) m.material = m.userData.stateMat;
   }
   renderStories();
   renderTimeline();
@@ -639,6 +719,12 @@ $('rail').innerHTML = Array.from({ length: nCells }, (_, i) => {
   const days = [];
   for (let t = T0, k = 0; t <= NOW; t += 864e5, k++) { const d = new Date(t); if (folded && t > T0 && t < foldAt) continue; days.push(`<span class="${k % 2 ? 'odd' : ''}" style="left:${pct(t)}%">${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}</span>`); }
   $('days').innerHTML = days.join('');
+  // today's date always shows; a day too close to the next shown one gives way
+  const thin = () => {
+    const list = [...$('days').children].reverse(); let left = Infinity;
+    for (const el of list) { el.style.visibility = ''; const r = el.getBoundingClientRect(); if (!r.width) continue; if (r.right > left - 4) el.style.visibility = 'hidden'; else left = r.left; }
+  };
+  thin(); addEventListener('resize', thin);
 }
 function layoutTimeline() {
   // Merge nearby time cells at the current screen width. Each column reserves
@@ -787,8 +873,10 @@ $('dataBtn').addEventListener('click', () => {
     if (!worst) return '—';
     return `${D.esc(worst[0])} · ${D.esc(D.latencyText(j, worst[1]))}`;
   };
+  // the table lists the latest results, so its status column is the latest too, not the timeline's moment
+  const now = D.stateAt(data, NOW);
   const rows = M.slots.map((s) => {
-    const j = data.judge[s.id]; const ss = state.slots[s.id];
+    const j = data.judge[s.id]; const ss = now.slots[s.id];
     return `<tr><td><b>${D.esc(s.name)}</b> <span style="color:var(--card-mute);font-size:12px">${D.esc(s.id)}</span></td>
       <td>${D.statusText(ss)}</td><td>${tag(j)}${j?.first_failure ? ` <span style="font-size:12px">${D.esc(j.first_failure.code || '')}</span>` : ''}</td>
       <td class="num">${j ? `${j.cases_run ?? '—'} / ${j.cases_total ?? '—'}` : '—'}</td>
@@ -970,7 +1058,7 @@ function frameHero() {
     const T0 = T.slice(), tries = aspect >= 1 ? [0, 0.04, 0.08, 0.12, -0.08] : [0];
     let best = null;
     for (const dy of tries) {
-      T = [T0[0], Math.max(0.1, T0[1] + dy), T0[2], Math.min(1.02, T0[3] + dy)];
+      T = [T0[0], Math.max(0.1, T0[1] + dy), T0[2], Math.min(0.95, T0[3] + dy)]; // never past the bottom edge: the front corner stays in the picture
       fit();
       for (let n = 0; n < 40 && hits(); n++) { if (aspect >= 1) T[0] += 0.01; else T[1] += 0.01; fit(); }
       if (!best || heroDist < best.d * 0.995) best = { d: heroDist, T: T.slice() };
@@ -1026,6 +1114,8 @@ viewWatch.observe(heroBox); viewWatch.observe(box);
 
 const tmp = new THREE.Vector3();
 let lastLeaders = null;
+const boardMid = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+const midDist = (s) => Math.hypot(s.at[0] + s.size[0] / 2 - boardMid[0], s.at[1] + s.size[2] / 2 - boardMid[1]);
 function tick(now = 0) {
   requestAnimationFrame(tick);
   for (const s of M.slots) {
@@ -1041,9 +1131,16 @@ function tick(now = 0) {
   backdrop.update(now);
   if (where === 'explore') {
     controls.update();
+    showWiresOf(hoverId || selected);
+    if (data.realLayout) showSolo(selected || hoverId);
     const placed = overlayRects(18);
     let stems = '';
-    for (const s of [...M.slots].sort((a,b) => (b.id === selected) - (a.id === selected))) {
+    const drawn = [];
+    // the part under the pointer or open in the panel is placed first, so its label always shows
+    const prio = (id) => (id === selected) * 2 + (id === hoverId);
+    // then from the middle of the board outwards: the middle has the least room
+    const small = isNarrow();
+    for (const s of [...M.slots].sort((a,b) => prio(b.id) - prio(a.id) || midDist(a) - midDist(b))) {
       const o = slotObjs[s.id];
       const pill = labels[s.id];
       // the part under the pointer (or open in the side panel) lights its own plate rim
@@ -1056,12 +1153,16 @@ function tick(now = 0) {
       tmp.set(s.at[0] + s.size[0] / 2, PADH + Math.min(o.top, 8) * 0.5, s.at[1] + s.size[2] / 2);
       const foot = project(tmp, cam, box);
       const w = pill.offsetWidth, h = pill.offsetHeight;
-      const pos = p.behind ? null : placeLabel(p, w, h, box.clientWidth, box.clientHeight, placed, isNarrow() ? 80 : 120);
+      const pos = p.behind ? null : small
+        ? placeLabel({ x: foot.x, y: foot.y + h / 2 }, w, h, box.clientWidth, box.clientHeight, placed, 70, null, [], 2) // phones: a small tag on the part itself
+        : placeLabel(p, w, h, box.clientWidth, box.clientHeight, placed, 200, foot.behind ? null : foot, drawn);
       pill.style.visibility = pos ? 'visible' : 'hidden';
       if (pos) {
         placed.push(pos.rect);
         pill.style.left = pos.x + 'px'; pill.style.top = pos.y + 'px';
-        if (!foot.behind) stems += `<path class="stem${hot ? " hot" : ""}" d="M${pos.x.toFixed(1)},${pos.y.toFixed(1)} L${foot.x.toFixed(1)},${foot.y.toFixed(1)}"/><rect class="stem" x="${(foot.x - 2).toFixed(1)}" y="${(foot.y - 2).toFixed(1)}" width="4" height="4"/>`;
+        const from = stemStart(pos.x, pos.y, h, foot);
+        if (!foot.behind && !small) drawn.push({ a: from, b: foot });
+        if (!foot.behind && !small) stems += `<path class="stem${hot ? " hot" : ""}" d="M${from.x.toFixed(1)},${from.y.toFixed(1)} L${foot.x.toFixed(1)},${foot.y.toFixed(1)}"/><rect class="stem" x="${(foot.x - 2).toFixed(1)}" y="${(foot.y - 2).toFixed(1)}" width="4" height="4"/>`;
       }
     }
     if (stems !== lastLeaders) { $('leaders').innerHTML = stems; lastLeaders = stems; }

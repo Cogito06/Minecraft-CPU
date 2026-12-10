@@ -1,6 +1,7 @@
 import { goalView } from './goal-view.js';
 import * as D from './data.js';
 import { assemble, makeMachine, step } from './cpu.js';
+import { boardLayout, packSlots } from './layout.js';
 
 const root = document.getElementById('ms');
 const goalId = new URLSearchParams(location.search).get('goal');
@@ -56,7 +57,7 @@ const consoleHTML = prog ? `<section class="console" id="console" aria-label="�
       <div class="c-big" id="cBig"></div>
       <div class="c-bits" id="cBits"></div>
       <div class="c-flags"><span>${D.esc(D.text('pcReadout'))} <b id="cPC">0</b></span><span><i id="cZ"></i>${D.esc(D.text('zeroFlag'))}</span><span><i id="cC"></i>${D.esc(D.text('carryFlag'))}</span></div>
-      <div class="c-ram" id="cRam">${(ms.watch || []).map((a) => `<div data-a="${a}"><small>${D.esc(D.text('memoryReadout'))}[${a}] ${D.esc(ms.watch_names?.[a] || '')}</small><b>0</b></div>`).join('')}</div>
+      <div class="c-ram" id="cRam">${(ms.watch || []).map((a) => `<div data-a="${a}"><small>${D.esc(D.text('memoryReadout'))}[${a}]<span>${D.esc(ms.watch_names?.[a] || '')}</span></small><b>0</b></div>`).join('')}</div>
     </div>
     <div class="c-map" id="cMap"></div>
   </div>
@@ -64,13 +65,16 @@ const consoleHTML = prog ? `<section class="console" id="console" aria-label="�
 </section>` : '';
 
 function mapHTML() {
+  // the same board as the home page's floor plan, so every map agrees
+  const slots = M.slots.map((s) => ({ ...s, at: [...s.at], size: [...s.size] }));
+  if (!boardLayout(slots, [])) packSlots(slots, M.groups, document.documentElement.dataset.theme !== 'dark');
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-  for (const s of M.slots) { minX = Math.min(minX, s.at[0]); minZ = Math.min(minZ, s.at[1]); maxX = Math.max(maxX, s.at[0] + s.size[0]); maxZ = Math.max(maxZ, s.at[1] + s.size[2]); }
+  for (const s of slots) { minX = Math.min(minX, s.at[0]); minZ = Math.min(minZ, s.at[1]); maxX = Math.max(maxX, s.at[0] + s.size[0]); maxZ = Math.max(maxZ, s.at[1] + s.size[2]); }
   const W = maxX - minX, H = maxZ - minZ;
-  return `<div class="c-plan" style="aspect-ratio:${W}/${H}">${M.slots.map((s) => {
+  return `<div class="c-plan" style="aspect-ratio:${W}/${H}">${slots.map((s) => {
     const used = goal.needs.includes(s.id);
     const st = state.slots[s.id].status;
-    return `<div class="${used ? 'u' : ''} ${D.solid(st) ? 's' : ''}" data-id="${s.id}" style="left:${(s.at[0] - minX) / W * 100}%;top:${(s.at[1] - minZ) / H * 100}%;width:${s.size[0] / W * 100 - 1.5}%;height:${s.size[2] / H * 100 - 2.5}%"><span>${D.esc(s.name)}</span></div>`;
+    return `<div class="${used ? 'u' : ''} ${D.solid(st) ? 's' : ''}" data-id="${s.id}" style="left:${(s.at[0] - minX) / W * 100}%;top:${(s.at[1] - minZ) / H * 100}%;width:${s.size[0] / W * 100}%;height:${s.size[2] / H * 100}%"><span>${D.esc(s.name)}</span></div>`;
   }).join('')}</div><p class="c-mapcap">高亮处为当前步骤中工作的模块</p>`;
 }
 
@@ -82,7 +86,7 @@ const ladderHTML = ladder ? `<div class="ladder" id="ladder" aria-label="${D.esc
 const asmHTML = `<ol class="assembly">${assembly.map((a) => {
   const names = a.who.map((w) => D.person(M, w)).map((p) => `${D.esc(p.name)}${p.agent ? '<span class="ag">（agent）</span>' : ''}`).join('、');
   const when = a.integ ? D.fmtDate(a.integ.t) : D.statusText(state.slots[a.id]);
-  return `<li class="${a.integ ? 'ok' : 'wait'}"><span class="when">${when}</span><a href="part.html?id=${encodeURIComponent(a.id)}"><b>${D.esc(a.slot?.name || a.id)}</b></a><span class="who">${names || (D.canClaim(data, a.id) ? `<a href="${D.esc(D.claimURL(M))}">${D.esc(D.text('claimWaiting'))}</a>` : '')}</span></li>`;
+  return `<li class="${a.integ || D.solid(a.status) ? 'ok' : 'wait'}"><span class="when">${when}</span><a href="part.html?id=${encodeURIComponent(a.id)}"><b>${D.esc(a.slot?.name || a.id)}</b></a><span class="who">${names || (D.canClaim(data, a.id) ? `<a href="${D.esc(D.claimURL(M))}">${D.esc(D.text('claimWaiting'))}</a>` : '')}</span></li>`;
 }).join('')}${g.done ? `<li class="goal-row"><span class="when">${D.fmtProgramDate(ev)}</span><b>整机运行通过 ${D.esc(goal.label)}</b><span class="who"></span></li>` : ''}</ol>`;
 
 root.innerHTML = `

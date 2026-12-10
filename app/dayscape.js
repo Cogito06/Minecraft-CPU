@@ -35,7 +35,7 @@ export function makeDayBackdrop(scene, box, { groundY, narrow = false, still = f
   // 1. the plain: block-sized fields of grass, meadow and bare earth, a faint
   // grid near the chip, all melting into the haze towards the horizon
   // one scenery block: the plain, the trees and the village all share this size
-  const cell = block || S / 150 * scale, RB = S / cell / 2;
+  const cell = block || S / 175 * scale, RB = S / cell / 2;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(S * 60, S * 60), new THREE.ShaderMaterial({
     uniforms: { uC: { value: new THREE.Vector2(c.x, c.z) }, uCell: { value: cell }, uR: { value: RB }, uFade: { value: S * 16 }, uHaze: { value: HAZE } },
     depthWrite: true, fog: false,
@@ -156,7 +156,7 @@ export function makeDayBackdrop(scene, box, { groundY, narrow = false, still = f
   {
     const ponds = [[0.54, 1.92, 0.15], [1.92, 0.42, 0.13]].map(([x, z, r]) => [x * RB, z * RB, r * RB]);
     const isFree = (x, z) => {
-      if (Math.abs(x + 0.5) < RB + 2 && Math.abs(z + 0.5) < RB + 2) return false; // the chip
+      if (Math.abs(x + 0.5) < RB + 7 && Math.abs(z + 0.5) < RB + 7) return false; // the chip and a clear margin round it
       const w = Math.floor(3 * Math.sin(z / 9) + 1.5 * Math.sin(z / 3.7));
       if (z > RB + 2 && z < RB * 2.8 + 1 && Math.abs(x - Math.floor(RB * 0.72) - w) <= 2) return false; // the path
       for (const [px, pz, r] of ponds) if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) < r + 1.5) return false;

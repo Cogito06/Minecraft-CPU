@@ -51,12 +51,12 @@
         0,
         0
       ],
-      "blurb": "每 51 秒发出一轮 8 个相位，令各模块依序工作。",
+      "blurb": "每 25.6 秒推进一个相位，8 个相位为一轮（约 3.4 分钟），令各模块依序工作。",
       "real": {
         "origin": [
-          1120,
-          8,
-          1900
+          1928,
+          68,
+          1364
         ],
         "size": [
           220,
@@ -83,16 +83,16 @@
       "blurb": "保存当前指令地址，跳转时载入新地址。",
       "real": {
         "origin": [
-          800,
-          8,
-          708
+          900,
+          88,
+          1396
         ],
         "size": [
           180,
           44,
           472
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "memory",
       "block": "blue_terracotta"
@@ -112,16 +112,16 @@
       "blurb": "存放程序，容量 128 条指令。更换程序即更换此模块。",
       "real": {
         "origin": [
-          800,
-          8,
-          1308
+          560,
+          112,
+          1428
         ],
         "size": [
           132,
           66,
           288
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "memory",
       "block": "blue_concrete"
@@ -142,15 +142,15 @@
       "real": {
         "origin": [
           400,
-          8,
-          600
+          136,
+          1056
         ],
         "size": [
           264,
           13,
           1124
         ],
-        "rotation": 180
+        "rotation": 270
       },
       "group": "control",
       "block": "orange_concrete"
@@ -170,16 +170,16 @@
       "blurb": "64 个存储单元，每个保存 0 至 255 的一个数。",
       "real": {
         "origin": [
-          80,
-          8,
-          448
+          1200,
+          72,
+          952
         ],
         "size": [
           88,
           68,
           628
         ],
-        "rotation": 90
+        "rotation": 270
       },
       "group": "memory",
       "block": "purple_concrete"
@@ -199,16 +199,16 @@
       "blurb": "整机的加减运算单元。",
       "real": {
         "origin": [
-          100,
+          1244,
           8,
-          1224
+          1176
         ],
         "size": [
           160,
           48,
           176
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "compute",
       "block": "cyan_concrete"
@@ -228,16 +228,16 @@
       "blurb": "保存运算结果，以及零标志与进位标志。",
       "real": {
         "origin": [
-          100,
+          268,
           8,
-          2056
+          1144
         ],
         "size": [
           180,
           44,
           448
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "memory",
       "block": "magenta_concrete"
@@ -257,16 +257,16 @@
       "blurb": "按位“与”与按位“或”。",
       "real": {
         "origin": [
-          100,
-          8,
-          200
+          1300,
+          32,
+          920
         ],
         "size": [
           68,
           16,
           114
         ],
-        "rotation": 0
+        "rotation": 180
       },
       "group": "compute",
       "block": "light_blue_concrete"
@@ -286,9 +286,9 @@
       "blurb": "将一个数整体左移或右移一位。",
       "real": {
         "origin": [
-          300,
-          8,
-          200
+          1300,
+          112,
+          1072
         ],
         "size": [
           52,
@@ -315,16 +315,16 @@
       "blurb": "16 键输入：0–9、四则运算、计算与清零。",
       "real": {
         "origin": [
-          1120,
-          8,
-          600
+          826,
+          156,
+          832
         ],
         "size": [
           320,
           10,
           1026
         ],
-        "rotation": 180
+        "rotation": 270
       },
       "group": "io",
       "block": "green_concrete"
@@ -344,17 +344,16 @@
       "blurb": "把 8 位二进制结果拆成百位、十位、个位，直接送给数码管。",
       "real": {
         "origin": [
-          600,
-          8,
-          2400
+          2112,
+          0,
+          840
         ],
         "size": [
           161,
           15,
           648
         ],
-        "rotation": 0,
-        "note": "MODULES-A-BOARD-REPORT 的 floor plan 早于此模块，没有它的坐标。实机里它紧挨数码管，这里放在数码管左侧示意。"
+        "rotation": 90
       },
       "group": "io",
       "block": "lime_terracotta"
@@ -374,13 +373,13 @@
       "blurb": "三位数码管，附“余”字指示灯。",
       "real": {
         "origin": [
-          800,
-          8,
-          2400
+          1900,
+          0,
+          840
         ],
         "size": [
           180,
-          36,
+          37,
           560
         ],
         "rotation": 0
@@ -403,16 +402,16 @@
       "blurb": "分发启动与复位信号，控制整机运行。",
       "real": {
         "origin": [
-          1120,
-          8,
-          2240
+          1544,
+          112,
+          1408
         ],
         "size": [
           180,
           52,
           240
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "control",
       "block": "orange_terracotta"
@@ -432,16 +431,16 @@
       "blurb": "将八个相位信号分发至各模块。",
       "real": {
         "origin": [
-          800,
-          8,
-          1852
+          1600,
+          32,
+          1412
         ],
         "size": [
           180,
           48,
           240
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "control",
       "block": "yellow_terracotta"
@@ -461,16 +460,16 @@
       "blurb": "在内存、立即数与键盘之间选择运算输入。",
       "real": {
         "origin": [
-          100,
+          1484,
           8,
-          728
+          1176
         ],
         "size": [
           180,
           52,
           368
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "path",
       "block": "light_gray_concrete"
@@ -490,16 +489,16 @@
       "blurb": "在加减、逻辑与移位结果之间选择输出。",
       "real": {
         "origin": [
-          100,
+          780,
           8,
-          1528
+          1144
         ],
         "size": [
           180,
           48,
           400
         ],
-        "rotation": 0
+        "rotation": 90
       },
       "group": "path",
       "block": "smooth_stone"
@@ -569,60 +568,88 @@
   ],
   "buses": [
     [
-      "clock",
-      "pc"
-    ],
-    [
-      "pc",
-      "rom"
-    ],
-    [
-      "rom",
-      "decoder"
-    ],
-    [
-      "decoder",
-      "a_flags"
-    ],
-    [
-      "decoder",
-      "arithmetic"
-    ],
-    [
-      "ram",
-      "arithmetic"
-    ],
-    [
-      "arithmetic",
-      "a_flags"
-    ],
-    [
       "a_flags",
-      "ram"
-    ],
-    [
-      "logic",
-      "a_flags"
-    ],
-    [
-      "shifter",
-      "a_flags"
-    ],
-    [
-      "keyboard",
-      "ram"
-    ],
-    [
-      "a_flags",
-      "display"
+      "arithmetic"
     ],
     [
       "a_flags",
       "dec_bcd"
     ],
     [
+      "a_flags",
+      "display"
+    ],
+    [
+      "a_flags",
+      "logic"
+    ],
+    [
+      "a_flags",
+      "ram"
+    ],
+    [
+      "a_flags",
+      "shifter"
+    ],
+    [
+      "arithmetic",
+      "board_result"
+    ],
+    [
+      "board_operand",
+      "arithmetic"
+    ],
+    [
+      "board_operand",
+      "board_result"
+    ],
+    [
+      "board_operand",
+      "logic"
+    ],
+    [
+      "board_result",
+      "a_flags"
+    ],
+    [
       "dec_bcd",
       "display"
+    ],
+    [
+      "decoder",
+      "board_operand"
+    ],
+    [
+      "decoder",
+      "pc"
+    ],
+    [
+      "decoder",
+      "ram"
+    ],
+    [
+      "keyboard",
+      "board_operand"
+    ],
+    [
+      "logic",
+      "board_result"
+    ],
+    [
+      "pc",
+      "rom"
+    ],
+    [
+      "ram",
+      "board_operand"
+    ],
+    [
+      "rom",
+      "decoder"
+    ],
+    [
+      "shifter",
+      "board_result"
     ]
   ],
   "cells": {
@@ -633,7 +660,7 @@
     "mux2": "board_operand",
     "mux2x8": "board_operand"
   },
-  "real_source": "MODULES-A-BOARD-REPORT.md#real-size-floor-plan",
+  "real_source": "codex-out/site-data/MODULES-A-BOARD-REPORT.md#real-size-floor-plan",
   "real_offset": [
     0,
     0,
@@ -747,5 +774,493 @@
       "note": "键盘 · 十进制转换 · 数码管"
     }
   ],
-  "wire_block": "gray_concrete"
+  "wire_block": "gray_concrete",
+  "links": [
+    {
+      "from": "a_flags",
+      "to": "arithmetic",
+      "bits": 8,
+      "nets": [
+        "n000"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "a_flags",
+      "to": "dec_bcd",
+      "bits": 8,
+      "nets": [
+        "n000"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "a_flags",
+      "to": "decoder",
+      "bits": 2,
+      "nets": [
+        "n014",
+        "n015"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "a_flags",
+      "to": "display",
+      "bits": 8,
+      "nets": [
+        "n000"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "a_flags",
+      "to": "logic",
+      "bits": 8,
+      "nets": [
+        "n000"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "a_flags",
+      "to": "ram",
+      "bits": 8,
+      "nets": [
+        "n000"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "a_flags",
+      "to": "shifter",
+      "bits": 8,
+      "nets": [
+        "n000"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "arithmetic",
+      "to": "board_result",
+      "bits": 9,
+      "nets": [
+        "n002",
+        "n003"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "board_operand",
+      "to": "arithmetic",
+      "bits": 8,
+      "nets": [
+        "n001"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "board_operand",
+      "to": "board_result",
+      "bits": 8,
+      "nets": [
+        "n001"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "board_operand",
+      "to": "logic",
+      "bits": 8,
+      "nets": [
+        "n001"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "board_phases",
+      "to": "a_flags",
+      "bits": 1,
+      "nets": [
+        "n042_0"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_phases",
+      "to": "board_operand",
+      "bits": 1,
+      "nets": [
+        "n040_0"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_phases",
+      "to": "decoder",
+      "bits": 3,
+      "nets": [
+        "n039_0",
+        "n041_0",
+        "n042_2"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_phases",
+      "to": "display",
+      "bits": 1,
+      "nets": [
+        "n042_5"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_phases",
+      "to": "keyboard",
+      "bits": 1,
+      "nets": [
+        "n042_4"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_phases",
+      "to": "pc",
+      "bits": 1,
+      "nets": [
+        "n042_1"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_phases",
+      "to": "ram",
+      "bits": 1,
+      "nets": [
+        "n042_3"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_result",
+      "to": "a_flags",
+      "bits": 9,
+      "nets": [
+        "n007",
+        "n008"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "board_run",
+      "to": "a_flags",
+      "bits": 1,
+      "nets": [
+        "n034_0"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_run",
+      "to": "board_operand",
+      "bits": 1,
+      "nets": [
+        "n034_7"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_run",
+      "to": "clock",
+      "bits": 2,
+      "nets": [
+        "n034_6",
+        "n036"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_run",
+      "to": "decoder",
+      "bits": 1,
+      "nets": [
+        "n034_2"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_run",
+      "to": "display",
+      "bits": 1,
+      "nets": [
+        "n034_5"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_run",
+      "to": "keyboard",
+      "bits": 1,
+      "nets": [
+        "n034_4"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_run",
+      "to": "pc",
+      "bits": 1,
+      "nets": [
+        "n034_1"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "board_run",
+      "to": "ram",
+      "bits": 1,
+      "nets": [
+        "n034_3"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "clock",
+      "to": "board_phases",
+      "bits": 8,
+      "nets": [
+        "n039_in",
+        "n040_in",
+        "n041_in",
+        "n042_in",
+        "phase_0",
+        "phase_2",
+        "phase_6",
+        "phase_7"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "dec_bcd",
+      "to": "display",
+      "bits": 12,
+      "nets": [
+        "n044",
+        "n045",
+        "n046"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "decoder",
+      "to": "a_flags",
+      "bits": 2,
+      "nets": [
+        "n023",
+        "n024"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "decoder",
+      "to": "arithmetic",
+      "bits": 1,
+      "nets": [
+        "n019"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "decoder",
+      "to": "board_operand",
+      "bits": 10,
+      "nets": [
+        "n016",
+        "n018"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "decoder",
+      "to": "board_result",
+      "bits": 2,
+      "nets": [
+        "n022"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "decoder",
+      "to": "board_run",
+      "bits": 2,
+      "nets": [
+        "n032",
+        "n033"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "decoder",
+      "to": "display",
+      "bits": 4,
+      "nets": [
+        "n026",
+        "n031",
+        "n043"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "decoder",
+      "to": "keyboard",
+      "bits": 1,
+      "nets": [
+        "n027"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "decoder",
+      "to": "logic",
+      "bits": 1,
+      "nets": [
+        "n020"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "decoder",
+      "to": "pc",
+      "bits": 9,
+      "nets": [
+        "n028",
+        "n029",
+        "n030"
+      ],
+      "kind": "data",
+      "role": "addr"
+    },
+    {
+      "from": "decoder",
+      "to": "ram",
+      "bits": 7,
+      "nets": [
+        "n017",
+        "n025"
+      ],
+      "kind": "data",
+      "role": "addr"
+    },
+    {
+      "from": "decoder",
+      "to": "shifter",
+      "bits": 1,
+      "nets": [
+        "n021"
+      ],
+      "kind": "ctrl",
+      "role": "ctrl"
+    },
+    {
+      "from": "keyboard",
+      "to": "board_operand",
+      "bits": 9,
+      "nets": [
+        "n012",
+        "n013"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "logic",
+      "to": "board_result",
+      "bits": 8,
+      "nets": [
+        "n004"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "pc",
+      "to": "rom",
+      "bits": 7,
+      "nets": [
+        "n009"
+      ],
+      "kind": "data",
+      "role": "addr"
+    },
+    {
+      "from": "ram",
+      "to": "board_operand",
+      "bits": 8,
+      "nets": [
+        "n011"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "rom",
+      "to": "decoder",
+      "bits": 12,
+      "nets": [
+        "n010"
+      ],
+      "kind": "data",
+      "role": "data"
+    },
+    {
+      "from": "shifter",
+      "to": "board_result",
+      "bits": 9,
+      "nets": [
+        "n005",
+        "n006"
+      ],
+      "kind": "data",
+      "role": "data"
+    }
+  ],
+  "links_source": "codex-out/site-data/layout.board.json"
 }
